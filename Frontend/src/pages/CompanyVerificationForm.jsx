@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowLeft, Clock, Globe, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, ArrowLeft, Clock, Globe, ShieldCheck } from "lucide-react";
 import FormLayout from "../components/FormLayout";
 import { ProfileProgress } from "../components/FormFields";
 
@@ -10,6 +10,7 @@ const fields = [
     type: "url",
     icon: Globe,
     placeholder: "https://yourcompany.com",
+    optional: true,
     full: true,
   },
   {
@@ -18,7 +19,7 @@ const fields = [
     type: "file",
     accept: "application/pdf",
     typeLabel: "PDF",
-    maxSizeMB: 5,
+    maxSizeMB: 2,
     requiredMessage: "Please upload your legal document as a PDF.",
   },
 ];
@@ -36,21 +37,34 @@ const centerWrapper =
 
 export default function CompanyVerification({
   initialWebsite = "",
-  status = "none", // "none" | "pending" | "verified"
+  status = "none", // "none" | "pending" | "verified" | "rejected" | "unverified"
+  rejectionReason = "",
   onSubmit,
   onBack,
   completedSections,
 }) {
   const [submitted, setSubmitted] = useState(false);
+  const [showRejectionToast, setShowRejectionToast] = useState(false);
   const isVerified = status === "verified";
   const isPending = submitted || status === "pending";
+
+  useEffect(() => {
+    if (status !== "rejected") {
+      setShowRejectionToast(false);
+      return undefined;
+    }
+
+    setShowRejectionToast(true);
+    const timer = setTimeout(() => setShowRejectionToast(false), 4000);
+    return () => clearTimeout(timer);
+  }, [status, rejectionReason]);
 
   if (isVerified || isPending) {
     return (
       <div className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Employer Verification
+            Company Verification
           </h2>
           <ProfileProgress completedSections={completedSections} />
         </div>
@@ -86,25 +100,41 @@ export default function CompanyVerification({
         completedSections={completedSections}
         fields={fields}
         initialValues={{ website: initialWebsite }}
-        onSubmit={(values) => {
-          onSubmit?.({
+        onSubmit={async (values) => {
+          // only switch to the "submitted" screen if the server accepted the request
+          const ok = await onSubmit?.({
             website: values.website.trim(),
             document: values.document,
           });
-          setSubmitted(true);
+          if (ok !== false) setSubmitted(true);
         }}
         headerTop={
-          onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700"
-            >
-              <ArrowLeft size={16} /> Back to Company Profile
-            </button>
-          )
+          <>
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 transition-colors hover:text-brand-700"
+              >
+                <ArrowLeft size={16} /> Back to Company Profile
+              </button>
+            )}
+          </>
         }
       />
+      {showRejectionToast && status === "rejected" && (
+        <div
+          role="alert"
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-2 rounded-xl  bg-brand-700 px-4 py-3 text-xs text-white shadow-floating"
+        >
+          <AlertCircle size={18} className="mt-0.5 shrink-0 text-brand-200" />
+          <div>
+            <p className="font-bold">Your last verification request was not approved.</p>
+            {rejectionReason && <p className="mt-1">Reason: {rejectionReason}</p>}
+            {/* <p className="mt-1">Please fix this and submit a new request.</p> */}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
