@@ -10,6 +10,7 @@ import jobRoutes from "./routes/jobRoutes.js";
 import errorHandler from "./middleware/errorHandler.js";
 import CompanyProfileRoutes from "./routes/CompanyProfileRoutes.js";
 import verificationRoutes from "./routes/verificationRoutes.js";
+import candidateRoutes from "./routes/candidateRoutes.js";
 
 // Added from File 2
 import jobSeekerRoutes from "./routes/jobSeekerRoutes.js";
@@ -39,6 +40,7 @@ app.use("/api", verificationRoutes);
 app.use("/api/jobseeker", jobSeekerRoutes);
 app.use("/api/jobseeker/skills", jobSeekerSkillRoutes);
 
+app.use("/api/employer", candidateRoutes);
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });

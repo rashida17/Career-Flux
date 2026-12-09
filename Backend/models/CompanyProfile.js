@@ -7,11 +7,12 @@ export const INDUSTRIES = ["Information Technology", "Software & Cloud", "Bankin
 const companyProfileSchema = new mongoose.Schema(
   {
     // one company profile per employer account
-    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true, index: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true},
 
     companyName: { type: String, required: true, trim: true, maxlength: 120 },
     logo: { type: String, required: true },       // Cloudinary URL
-    coverImage: { type: String, default: "" },    // Cloudinary URL
+    coverImage: { type: String, required: true
+     },    // Cloudinary URL
     establishedDate: { type: String, required: true }, // "YYYY-MM-DD" (matches <input type="date">)
     ownership: { type: String, enum: OWNERSHIP, required: true },
     size: { type: String, enum: SIZES, required: true },
