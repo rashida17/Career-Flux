@@ -1,21 +1,23 @@
 import nodemailer from "nodemailer";
 
-export default function sendEmail({ to, subject, text, html }) {
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 587,
-    secure: false,       // 587 starts plain, then upgrades with STARTTLS
-    requireTLS: true,
-    family: 4,           // use IPv4 only, skips the broken IPv6 route
-    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
-    connectionTimeout: 15000,
-  });
+// Create the transporter once instead of on every email
+const transporter = nodemailer.createTransport({
+  host: "smtp.gmail.com",
+  port: 587,
+  secure: false,
+  requireTLS: true,
+  family: 4,
+  auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS },
+  connectionTimeout: 15000,
+});
 
+export default function sendEmail({ to, subject, text, html, replyTo }) {
   return transporter.sendMail({
-    from: `"Job Portal" <${process.env.EMAIL_USER}>`,
+    from: `"CareerFlux" <${process.env.EMAIL_USER}>`, // same name as in the email body
     to,
+    replyTo: replyTo || process.env.EMAIL_USER,
     subject,
-    text,
+    text, // always send BOTH text and html
     html,
   });
 }

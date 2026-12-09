@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -13,69 +13,7 @@ import CandidateCard from "../components/CandidateCard";
 import CandidateFilterSelect from "../components/CandidateFilterSelect";
 import CandidateInvitationModal from "../components/CandidateInvitationModal";
 import LiveCount from "../components/LiveCount";
-
-/* SAMPLE DATA (replace with your API response)*/
-const initialCandidates = [
-  {
-    id: 1,
-    name: "Bilal Hassan",
-    image:
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80",
-    role: "Frontend Developer (TypeScript)",
-    targetRole: "Frontend Developer (TypeScript)",
-    exp: "3.8 yrs exp",
-    expGroup: "3-5 years",
-    location: "Karachi, Pakistan",
-    skills: ["React.js", "TypeScript", "Tailwind CSS"],
-    email: "bilal.hassan@example.com",
-    aiMatchScore: 91,
-    status: "none",
-  },
-  {
-    id: 2,
-    name: "Zara Daniels",
-    image:
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80",
-    role: "Senior React Developer",
-    targetRole: "Frontend Developer (TypeScript)",
-    exp: "4.5 yrs exp",
-    expGroup: "3-5 years",
-    location: "Remote",
-    skills: ["React.js", "TypeScript", "Node.js"],
-    email: "zara.daniels@example.com",
-    aiMatchScore: 95,
-    status: "pending",
-  },
-  {
-    id: 3,
-    name: "Sophia Chen",
-    image:
-      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=120&q=80",
-    role: "UI/UX Product Designer",
-    targetRole: "UI/UX Product Designer",
-    exp: "5.5 yrs exp",
-    expGroup: "5+ years",
-    location: "Lahore, Pakistan",
-    skills: ["Figma", "UI/UX", "Prototyping"],
-    email: "sophia.chen@example.com",
-    aiMatchScore: 88,
-    status: "accepted",
-  },
-  {
-    id: 4,
-    name: "Hamza Malik",
-    image: "", // no photo, default user icon is shown
-    role: "Junior Data Analyst",
-    targetRole: "Data Analyst",
-    exp: "1.0 yrs exp",
-    expGroup: "1-2 years",
-    location: "Islamabad, Pakistan",
-    skills: ["Python", "SQL"],
-    email: "hamza.malik@example.com",
-    aiMatchScore: 78,
-    status: "declined",
-  },
-];
+import { api } from "../api/client";
 
 const ROLE_OPTIONS = [
   "Frontend Developer (TypeScript)",
@@ -98,13 +36,12 @@ const LOCATION_OPTIONS = [
   "Islamabad, Pakistan",
 ];
 
-/* MAIN PAGE*/
-/**
- * Props
- *  - onViewProfile(candidate): called when a candidate CARD is clicked
- */
 export default function SearchCandidates({ onViewProfile }) {
-  const [candidates, setCandidates] = useState(initialCandidates);
+  const [candidates, setCandidates] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(false);
 
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("");
@@ -113,10 +50,7 @@ export default function SearchCandidates({ onViewProfile }) {
   const [skills, setSkills] = useState([]);
   const [skillInput, setSkillInput] = useState("");
 
-  const [aiActive, setAiActive] = useState(false);
-  const [aiRole, setAiRole] = useState("");
   const [showAiWarning, setShowAiWarning] = useState(false);
-
   const [inviteTarget, setInviteTarget] = useState(null);
   const [toast, setToast] = useState("");
 
@@ -127,48 +61,53 @@ export default function SearchCandidates({ onViewProfile }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  /* Filtering */
-  const results = useMemo(() => {
-    const q = query.toLowerCase().trim();
-    return candidates.filter((c) => {
-      const matchesQuery =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.role.toLowerCase().includes(q) ||
-        c.skills.some((s) => s.toLowerCase().includes(q));
+  /* Fetch from backend (debounced) when a filter or the page changes */
+  useEffect(() => {
+    const params = new URLSearchParams({ page });
+    if (query.trim()) params.set("q", query.trim());
+    if (role) params.set("role", role);
+    if (exp) params.set("exp", exp);
+    if (loc) params.set("location", loc);
+    if (skills.length) params.set("skills", skills.join(","));
 
-      const matchesRole = !role || c.targetRole === role;
-      const matchesExp = !exp || c.expGroup === exp;
-      const matchesLoc = !loc || c.location === loc;
-      const matchesSkills =
-        skills.length === 0 ||
-        skills.every((sk) =>
-          c.skills.some((s) => s.toLowerCase() === sk.toLowerCase()),
-        );
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        setLoading(true);
+        const data = await api(`/employer/candidates?${params}`, {
+          signal: controller.signal,
+        });
+        setCandidates(data.candidates);
+        setTotal(data.total);
+        setPages(data.pages);
+      } catch (e) {
+        if (e.name !== "AbortError") notify(e.message || "Failed to load candidates.");
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
 
-      return (
-        matchesQuery && matchesRole && matchesExp && matchesLoc && matchesSkills
-      );
-    });
-  }, [candidates, query, role, exp, loc, skills]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, role, exp, loc, skills, page]);
 
-  /* Any manual change switches the AI banner off */
+  /* Any filter change goes back to page 1 */
   const manual = (setter) => (value) => {
     setter(value);
+    setPage(1);
     setShowAiWarning(false);
-    setAiActive(false);
   };
 
   const addSkill = () => {
     const value = skillInput.trim();
-    if (!value || skills.some((s) => s.toLowerCase() === value.toLowerCase()))
-      return;
+    if (!value || skills.some((s) => s.toLowerCase() === value.toLowerCase())) return;
     manual(setSkills)([...skills, value]);
     setSkillInput("");
   };
 
-  const removeSkill = (skill) =>
-    manual(setSkills)(skills.filter((s) => s !== skill));
+  const removeSkill = (skill) => manual(setSkills)(skills.filter((s) => s !== skill));
 
   const resetFilters = () => {
     setQuery("");
@@ -178,46 +117,32 @@ export default function SearchCandidates({ onViewProfile }) {
     setSkills([]);
     setSkillInput("");
     setShowAiWarning(false);
-    setAiActive(false);
+    setPage(1);
     notify("All search filters were reset.");
   };
 
-  /* AI suggestions – needs role + experience + location */
+  /* AI: validation stays, real feature comes later */
   const runAiSuggestions = () => {
     if (!role || !exp || !loc) {
       setShowAiWarning(true);
       return;
     }
     setShowAiWarning(false);
-
-    setCandidates((current) =>
-      current
-        .map((c) => {
-          let score = 75;
-          if (c.targetRole === role) score += 15;
-          if (c.expGroup === exp) score += 5;
-          if (c.location === loc) score += 5;
-          return { ...c, aiMatchScore: Math.min(score, 98) };
-        })
-        .sort((a, b) => b.aiMatchScore - a.aiMatchScore),
-    );
-    setAiRole(role);
-    setAiActive(true);
-    notify(`AI candidate suggestions calculated for ${role}.`);
+    notify("AI candidate suggestions are coming soon.");
   };
 
-  /* Invitations */
-  const sendInvitation = ({ candidate, deadline }) => {
-    // call your backend API here
+  /* Errors are thrown so the modal can display them */
+  const sendInvitation = async ({ candidate, job, deadline, note }) => {
+    await api("/employer/invitations", {
+      method: "POST",
+      body: { candidateId: candidate.id, jobId: job, deadline, note },
+    });
+
     setCandidates((current) =>
-      current.map((c) =>
-        c.id === candidate.id ? { ...c, status: "pending" } : c,
-      ),
+      current.map((c) => (c.id === candidate.id ? { ...c, status: "pending" } : c)),
     );
     setInviteTarget(null);
-    notify(
-      `Invitation sent to ${candidate.email}. Response deadline: ${deadline}.`,
-    );
+    notify(`Invitation sent to ${candidate.email}. Response deadline: ${deadline}.`);
   };
 
   const openProfile = (candidate) => {
@@ -227,22 +152,19 @@ export default function SearchCandidates({ onViewProfile }) {
 
   return (
     <div className="space-y-6">
-      {/* Title on the LEFT, search bar in the MIDDLE */}
       <div className="space-y-4">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
             Search Candidates
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Find job seekers by skills and experience, or use AI matching for
-            your open jobs.
+            Find job seekers by skills and experience, or use AI matching for your open jobs.
           </p>
         </div>
 
         <div className="flex w-full justify-center">
           <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
             <div className="flex flex-1 items-center rounded-xl border border-stone-200 bg-cream px-4 py-2.5 transition focus-within:border-brand-500 focus-within:bg-white">
-              {/* <Search size={16} className="mr-3 shrink-0 text-slate-400" /> */}
               <input
                 type="text"
                 value={query}
@@ -255,9 +177,7 @@ export default function SearchCandidates({ onViewProfile }) {
               type="button"
               title="Search candidates"
               aria-label="Search candidates"
-              onClick={() =>
-                notify(`Search executed. Found ${results.length} candidates.`)
-              }
+              onClick={() => notify(`Found ${total} candidates.`)}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white transition hover:bg-brand-600"
             >
               <Search size={16} />
@@ -266,60 +186,41 @@ export default function SearchCandidates({ onViewProfile }) {
         </div>
       </div>
 
-      {/* AI banner + results header */}
-      <div className="space-y-3">
-        {aiActive && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-brand-500 p-4 text-white shadow-sm">
-            <div className="flex items-center gap-2">
-              <Sparkles size={16} />
-              <span className="text-xs font-bold">
-                AI Recommendation Engine Active
-              </span>
-            </div>
-            <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold">
-              {aiRole}
-            </span>
-            <p className="w-full text-[11px] text-brand-50">
-              Candidates are sorted by overall AI skill compatibility with your
-              selected criteria.
-            </p>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between px-1">
-          <LiveCount>
-            Candidate Results ({results.length})
-          </LiveCount>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="text-xs font-bold text-brand-500 hover:underline"
-          >
-            Reset Filters
-          </button>
-        </div>
+      <div className="flex items-center justify-between px-1">
+        <LiveCount>Candidate Results ({total})</LiveCount>
+        <button
+          type="button"
+          onClick={resetFilters}
+          className="text-xs font-bold text-brand-500 hover:underline"
+        >
+          Reset Filters
+        </button>
       </div>
 
-      {/* Candidates (left) + filters (right) */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         {/* Candidate cards */}
-        <div className="lg:col-span-2">
-          {results.length === 0 ? (
+        <div className="space-y-4 lg:col-span-2">
+          {loading && candidates.length === 0 ? (
+            <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-slate-400 shadow-sm">
+              Loading candidates...
+            </p>
+          ) : candidates.length === 0 ? (
             <div className="space-y-2 rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
               <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-500">
                 <UserX size={18} />
               </div>
-              <h3 className="text-sm font-bold text-slate-900">
-                No candidates match your query
-              </h3>
+              <h3 className="text-sm font-bold text-slate-900">No candidates match your query</h3>
               <p className="text-xs text-slate-400">
                 Try adjusting your keyword search or clearing the filters.
               </p>
             </div>
           ) : (
-            // <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))] justify-center gap-4">
-              {results.map((candidate) => (
+            <div
+              className={`grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))] justify-center gap-4 transition-opacity ${
+                loading ? "opacity-60" : ""
+              }`}
+            >
+              {candidates.map((candidate) => (
                 <CandidateCard
                   key={candidate.id}
                   candidate={candidate}
@@ -330,6 +231,30 @@ export default function SearchCandidates({ onViewProfile }) {
               ))}
             </div>
           )}
+
+          {pages > 1 && (
+            <div className="flex items-center justify-center gap-3 text-xs font-bold">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => p - 1)}
+                className="rounded-xl bg-stone-100 px-4 py-2 text-slate-700 transition hover:bg-stone-200 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="text-slate-500">
+                Page {page} of {pages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= pages}
+                onClick={() => setPage((p) => p + 1)}
+                className="rounded-xl bg-stone-100 px-4 py-2 text-slate-700 transition hover:bg-stone-200 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Filters card */}
@@ -337,9 +262,7 @@ export default function SearchCandidates({ onViewProfile }) {
           <div className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Browse By / Filters
-                </h3>
+                <h3 className="text-sm font-bold text-slate-900">Browse By / Filters</h3>
                 <p className="text-[10px] text-slate-400">
                   Optional for search, required for AI engine
                 </p>
@@ -359,8 +282,7 @@ export default function SearchCandidates({ onViewProfile }) {
                   Selection required for AI matching
                 </div>
                 <p className="text-[10px] leading-4 text-brand-600">
-                  Select a Target Role, Experience and Location to get AI
-                  recommendations.
+                  Select a Target Role, Experience and Location to get AI recommendations.
                 </p>
               </div>
             )}
@@ -389,9 +311,7 @@ export default function SearchCandidates({ onViewProfile }) {
 
             {/* Required skills */}
             <div className="space-y-2 border-t border-slate-100 pt-3">
-              <label className="block text-xs font-bold text-slate-700">
-                Required Skills
-              </label>
+              <label className="block text-xs font-bold text-slate-700">Required Skills</label>
               <div className="relative">
                 <input
                   type="text"
@@ -464,7 +384,6 @@ export default function SearchCandidates({ onViewProfile }) {
         />
       )}
 
-      {/* Toast message */}
       {toast && (
         <div
           role="status"

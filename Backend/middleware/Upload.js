@@ -15,7 +15,7 @@ const configure = () =>
 // files are kept in memory only long enough to be sent to Cloudinary
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // hard ceiling; logo/photo get the 2MB check in the controller
+  limits: { fileSize: 2 * 1024 * 1024 }, // hard ceiling; logo/photo get the 2MB check in the controller
   fileFilter: (req, file, cb) => {
     if (["image/png", "image/jpeg"].includes(file.mimetype)) return cb(null, true);
     cb(new Error("Only PNG or JPG images are allowed."));

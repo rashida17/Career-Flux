@@ -30,6 +30,7 @@ const userSchema = new mongoose.Schema(
   type: String,
   enum: ["jobseeker", "employer", "admin"],
   required: true,
+    immutable: true,
 },
 
     isActive: {

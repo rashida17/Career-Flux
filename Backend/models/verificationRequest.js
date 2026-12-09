@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const verificationRequestSchema = new mongoose.Schema(
   {
     company: { type: mongoose.Schema.Types.ObjectId, ref: "CompanyProfile", required: true},
-    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     website: { type: String, trim: true, default: "" },
     document: { type: String, required: true },          // private Cloudinary public ID
     originalName: { type: String, default: "document.pdf" },
