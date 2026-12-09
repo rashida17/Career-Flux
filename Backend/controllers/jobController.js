@@ -1,5 +1,5 @@
-
 import Job from "../models/Job.js";
+import CompanyProfile from "../models/CompanyProfile.js";
 
 // Create a new job
 export async function createJob(req, res) {
@@ -49,17 +49,29 @@ export async function createJob(req, res) {
   }
 }
 
-// Get jobs posted by the logged-in employer
+// Get jobs posted by the logged-in employer with company logo
 export async function getMyJobs(req, res) {
   try {
-    const jobs = await Job.find({
-      employer: req.user._id,
-    }).sort({ createdAt: -1 });
+    const [jobs, companyProfile] = await Promise.all([
+      Job.find({
+        employer: req.user._id,
+      }).sort({ createdAt: -1 }),
+
+      CompanyProfile.findOne({
+        user: req.user._id,
+      }).select("companyName logo"),
+    ]);
+
+    const jobsWithCompany = jobs.map((job) => ({
+      ...job.toObject(),
+      companyName: companyProfile?.companyName || "",
+      companyLogo: companyProfile?.logo || "",
+    }));
 
     return res.status(200).json({
       success: true,
-      count: jobs.length,
-      jobs,
+      count: jobsWithCompany.length,
+      jobs: jobsWithCompany,
     });
   } catch (error) {
     console.error("Get My Jobs Error:", error);

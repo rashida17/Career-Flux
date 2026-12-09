@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { CheckCircle2, GraduationCap } from "lucide-react";
 import Dropdown from "./Dropdown";
@@ -5,7 +6,9 @@ import Dropdown from "./Dropdown";
 export default function ApplicantCard({ applicant, onStatusChange }) {
   const isShortlisted = applicant.status === "Shortlisted";
   const isRejected = applicant.status === "Rejected";
+
   const [toast, setToast] = useState("");
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -14,9 +17,24 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const handleStatusChange = (newStatus) => {
-    onStatusChange(applicant, newStatus);
-    setToast(`${applicant.name}'s application status changed to ${newStatus}.`);
+  const handleStatusChange = async (newStatus) => {
+    if (updating || newStatus === applicant.status) return;
+
+    try {
+      setUpdating(true);
+
+      const success = await onStatusChange(applicant, newStatus);
+
+      if (success) {
+        setToast(
+          `${applicant.name}'s application status changed to ${newStatus}.`
+        );
+      }
+    } catch (error) {
+      console.error("Application status update failed:", error);
+    } finally {
+      setUpdating(false);
+    }
   };
 
   return (
@@ -102,6 +120,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
             onChange={handleStatusChange}
             variant="compact"
             className="w-full"
+            disabled={updating}
             options={[
               { value: "New", label: "New" },
               { value: "Shortlisted", label: "Shortlist" },
@@ -121,10 +140,11 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
                     : "text-slate-500"
             }`}
           >
-            Current: {applicant.status}
+            {updating ? "Updating..." : `Current: ${applicant.status}`}
           </span>
         </div>
       </div>
+
       {toast && (
         <div
           role="status"

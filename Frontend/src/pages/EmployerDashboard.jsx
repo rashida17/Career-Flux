@@ -50,42 +50,8 @@ import { Line } from "react-chartjs-2";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
 
-// SAMPLE APPLICATION DATA
-const initialApplicants = [
-  {
-    id: 1,
-    name: "William Jackson",
-    university: "International Collegiate University",
-    appliedOn: "02 April, 2026",
-    job: "Teaching Assistant",
-    experience: "2+ Years",
-    salary: "$800 / month",
-    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=120&q=80",
-    status: "New",
-  },
-  {
-    id: 2,
-    name: "Robert Williamson",
-    university: "London University",
-    appliedOn: "02 April, 2026",
-    job: "UI/UX Designer",
-    experience: "2+ Years",
-    salary: "$800 / month",
-    image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80",
-    status: "New",
-  },
-  {
-    id: 3,
-    name: "Robertson Harry",
-    university: "Royals Republic University",
-    appliedOn: "05 April, 2026",
-    job: "Teaching Assistant",
-    experience: "3+ Years",
-    salary: "$800 / month",
-    image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=120&q=80",
-    status: "New",
-  },
-];
+const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 // SIDEBAR ITEMs
 const navigationItems = [
   { label: "Dashboard", icon: LayoutDashboard },
@@ -334,7 +300,8 @@ function VerificationGuide() {
 export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [postedJobs, setPostedJobs] = useState([]);
-  const [applicants, setApplicants] = useState(initialApplicants);
+  const [applicants, setApplicants] = useState([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [notice, setNotice] = useState("");
 
   // Saved profile data now comes from the backend (MongoDB)
@@ -380,6 +347,54 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     };
   }, []);
 
+  // Load real applications received on this employer's posted jobs
+  useEffect(() => {
+    let alive = true;
+
+    const fetchApplications = async () => {
+      try {
+        setApplicationsLoading(true);
+
+        const token = localStorage.getItem("careerFluxToken");
+        if (!token) {
+          throw new Error("Your session has expired. Please sign in again.");
+        }
+
+        const response = await fetch(`${API}/api/applications/employer`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load applications.");
+        }
+
+        if (alive) {
+          setApplicants(data.applications || []);
+        }
+      } catch (error) {
+        console.error("Fetch Applications Error:", error);
+        if (alive) {
+          setNotice(error.message || "Unable to load applications.");
+        }
+      } finally {
+        if (alive) {
+          setApplicationsLoading(false);
+        }
+      }
+    };
+
+    fetchApplications();
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (!notice) return undefined;
 
@@ -400,12 +415,47 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     setActiveTab("My Posted Jobs");
   };
 
-  const handleApplicantStatusChange = (selectedApplicant, newStatus) => {
-    setApplicants((currentApplicants) =>
-      currentApplicants.map((applicant) =>
-        applicant.name === selectedApplicant.name ? { ...applicant, status: newStatus } : applicant
-      )
-    );
+  // Update application status in MongoDB before updating the UI
+  const handleApplicantStatusChange = async (selectedApplicant, newStatus) => {
+    try {
+      const token = localStorage.getItem("careerFluxToken");
+      if (!token) {
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+
+      const response = await fetch(
+        `${API}/api/applications/${selectedApplicant.id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: newStatus }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update application status.");
+      }
+
+      setApplicants((currentApplicants) =>
+        currentApplicants.map((applicant) =>
+          applicant.id === selectedApplicant.id
+            ? { ...applicant, status: data.application.status }
+            : applicant
+        )
+      );
+
+      setNotice(data.message || "Application status updated successfully.");
+      return true;
+    } catch (error) {
+      console.error("Update Application Error:", error);
+      setNotice(error.message || "Unable to update application status.");
+      return false;
+    }
   };
 
   const handleProfileSave = async (values) => {
@@ -536,7 +586,16 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         />
       )}
       {activeTab === "All Applications" && (
-        <AllApplications applicants={applicants} onStatusChange={handleApplicantStatusChange} />
+        applicationsLoading ? (
+          <p className="py-16 text-center text-sm text-slate-500">
+            Loading applications...
+          </p>
+        ) : (
+          <AllApplications
+            applicants={applicants}
+            onStatusChange={handleApplicantStatusChange}
+          />
+        )
       )}
       {activeTab === "Search Candidates" && (
         <SearchCandidates
@@ -607,15 +666,25 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
               Showing {applicants.length} of {applicants.length} applications
             </LiveCount>
 
-            <div className="space-y-4">
-              {applicants.map((applicant) => (
-                <ApplicantCard
-                  key={applicant.id}
-                  applicant={applicant}
-                  onStatusChange={handleApplicantStatusChange}
-                />
-              ))}
-            </div>
+            {applicationsLoading ? (
+              <p className="py-8 text-center text-sm text-slate-500">
+                Loading applications...
+              </p>
+            ) : applicants.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-500">
+                No applications received yet.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {applicants.slice(0, 3).map((applicant) => (
+                  <ApplicantCard
+                    key={applicant.id}
+                    applicant={applicant}
+                    onStatusChange={handleApplicantStatusChange}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         </>
       )}

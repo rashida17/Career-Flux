@@ -102,3 +102,26 @@ html {
 .custom-sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.7);
 }
+.custom-popup-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #d6d3d1 transparent;
+}
+
+.custom-popup-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-popup-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+  margin-block: 12px;
+}
+
+.custom-popup-scrollbar::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 999px;
+}
+
+.custom-popup-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #a8a29e;
+}
