@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Briefcase, Mail, Phone, User } from "lucide-react";
 import FormLayout from "../components/FormLayout";
 
@@ -9,19 +9,33 @@ const fields = [
   { name: "phone", label: "Direct Phone Number", type: "tel", icon: Phone, placeholder: "+92 300 1234567", autoComplete: "tel" },
 ];
 
-// Page-specific extra: optional profile photo with default user icon
 function PhotoUpload({ photo, setPhoto }) {
   const fileRef = useRef(null);
   const [error, setError] = useState("");
-  const preview = useMemo(() => (photo instanceof File ? URL.createObjectURL(photo) : photo), [photo]);
+
+  const preview =
+    typeof photo === "string"
+      ? photo
+      : photo instanceof File
+      ? URL.createObjectURL(photo)
+      : "";
+
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (!["image/png", "image/jpeg"].includes(file.type)) setError("Please choose a PNG or JPG image.");
-      else if (file.size > 2 * 1024 * 1024) setError("Image must be 2MB or smaller.");
-      else {
+      if (!["image/png", "image/jpeg"].includes(file.type)) {
+        setError("Please choose a PNG or JPG image.");
+      } else if (file.size > 2 * 1024 * 1024) {
+        setError("Image must be 2MB or smaller.");
+      } else {
         setError("");
-        setPhoto(file);
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (typeof reader.result === "string") {
+            setPhoto(reader.result);
+          }
+        };
+        reader.readAsDataURL(file);
       }
     }
     e.target.value = "";
@@ -61,6 +75,44 @@ export default function EmployerProfileForm({
   completedSections,
   onCompletionChange,
 }) {
+  const handleSave = async (values) => {
+    const result = await onSave?.(values);
+
+    // Sync updated photo & name with Header immediately and persist in stored user
+    try {
+      const storage = localStorage.getItem("careerFluxUser")
+        ? localStorage
+        : sessionStorage;
+      const raw = storage.getItem("careerFluxUser");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const updated = parsed.user
+          ? {
+              ...parsed,
+              user: {
+                ...parsed.user,
+                name: values.fullName || parsed.user.name,
+                photo: values.photo ?? parsed.user.photo,
+                avatar: values.photo ?? parsed.user.avatar,
+              },
+            }
+          : {
+              ...parsed,
+              name: values.fullName || parsed.name,
+              photo: values.photo ?? parsed.photo,
+              avatar: values.photo ?? parsed.avatar,
+            };
+        storage.setItem("careerFluxUser", JSON.stringify(updated));
+      }
+    } catch {
+      // Ignore storage parse issues
+    }
+
+    window.dispatchEvent(new Event("careerFluxProfileUpdate"));
+    window.dispatchEvent(new Event("careerFluxAuthChange"));
+    return result;
+  };
+
   return (
     <FormLayout
       title="Employer Personal Profile"
@@ -73,7 +125,7 @@ export default function EmployerProfileForm({
       onCompletionChange={onCompletionChange}
       fields={fields}
       initialValues={{ photo: "", ...initialValues }}
-      onSubmit={onSave}
+      onSubmit={handleSave}
       before={({ values, setValue }) => (
         <PhotoUpload photo={values.photo} setPhoto={(p) => setValue("photo", p)} />
       )}

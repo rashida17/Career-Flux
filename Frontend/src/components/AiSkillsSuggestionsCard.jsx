@@ -14,17 +14,61 @@ import {
   Check,
 } from "lucide-react";
 
+const BRAND = "#C84B31";
+
+// Reusable AI badge
+function AiBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#C84B31]/15 bg-[#FDF3F0] px-2.5 py-1 text-[10px] font-semibold text-[#C84B31]">
+      <Zap size={11} className="fill-current" />
+      AI Powered
+    </span>
+  );
+}
+
+// Reusable card heading
+function CardHeader({ icon: Icon, title, description, badge = true }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF3F0] text-[#C84B31]">
+          <Icon size={19} strokeWidth={2} />
+        </div>
+
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold tracking-tight text-stone-900">
+            {title}
+          </h3>
+          <p className="mt-0.5 text-[11px] leading-4 text-stone-500">
+            {description}
+          </p>
+        </div>
+      </div>
+
+      {badge && <AiBadge />}
+    </div>
+  );
+}
+
 // 1. AI Skill Suggestions Card
-export function AiSkillSuggestionsCard({ user, onNavigate, onAddSkill }) {
+export function AiSkillSuggestionsCard({
+  user,
+  onNavigate,
+  onAddSkill,
+}) {
   const hasSkills = user?.skills?.length > 0;
   const profileProgress = user?.profileCompletionProgress || 0;
 
   const existingSkills = (user?.skills || []).map((skill) =>
-    skill.toLowerCase()
+    String(skill).toLowerCase()
   );
 
   const suggestions = (user?.skillSuggestions || [])
-    .filter((skill) => !existingSkills.includes(skill.name.toLowerCase()))
+    .filter(
+      (skill) =>
+        skill?.name &&
+        !existingSkills.includes(String(skill.name).toLowerCase())
+    )
     .slice(0, 3);
 
   const [addedSkills, setAddedSkills] = useState([]);
@@ -38,48 +82,38 @@ export function AiSkillSuggestionsCard({ user, onNavigate, onAddSkill }) {
   };
 
   return (
-    <div className="relative flex min-h-[330px] h-full flex-col justify-between space-y-4 overflow-hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all duration-200 hover:shadow-md">
+    <section className="flex h-full min-h-[330px] flex-col rounded-2xl border border-stone-200/80 bg-white p-5 transition-shadow duration-200 hover:shadow-md sm:p-6">
+      <CardHeader
+        icon={Sparkles}
+        title="AI Skill Suggestions"
+        description="Discover skills to strengthen your profile"
+      />
 
-      {/* HEADER */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C84B31]/15 bg-[#FDF3F0] text-[#C84B31]">
-            <Sparkles size={19} />
-          </div>
-
-          <div>
-            <h3 className="text-sm font-extrabold text-stone-800">
-              AI Skill Suggestions
-            </h3>
-            <p className="mt-0.5 text-[11px] text-stone-500">
-              Skills recommended for your career growth
-            </p>
-          </div>
-        </div>
-
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FDF3F0] px-2 py-1 text-[9px] font-extrabold uppercase text-[#C84B31]">
-          <Zap size={10} className="fill-[#C84B31]" />
-          AI Powered
-        </span>
-      </div>
-
-      {/* CONTENT */}
       {hasSkills ? (
-        <div className="flex flex-1 flex-col justify-between space-y-4">
-
-          {/* CURRENT SKILLS */}
+        <div className="mt-6 flex flex-1 flex-col">
+          {/* Current Skills */}
           <div>
-            <p className="mb-2 text-xs font-semibold text-stone-600">
-              Your current skills
-            </p>
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-stone-700">
+                Your current skills
+              </h4>
+
+              <button
+                type="button"
+                onClick={() => onNavigate?.("My Skills")}
+                className="text-[11px] font-semibold text-[#C84B31] transition hover:underline"
+              >
+                View all
+              </button>
+            </div>
 
             <div className="flex flex-wrap gap-2">
-              {user.skills.map((skill, idx) => (
+              {user.skills.slice(0, 6).map((skill, idx) => (
                 <button
-                  key={idx}
+                  key={`${skill}-${idx}`}
                   type="button"
                   onClick={() => onNavigate?.("My Skills")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-100 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 shadow-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-50 hover:shadow-sm"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-100 bg-emerald-50/60 px-2.5 py-1.5 text-xs font-medium text-emerald-800 transition hover:border-emerald-200 hover:bg-emerald-50"
                 >
                   <CheckCircle2
                     size={13}
@@ -89,17 +123,23 @@ export function AiSkillSuggestionsCard({ user, onNavigate, onAddSkill }) {
                 </button>
               ))}
             </div>
+
+            {user.skills.length > 6 && (
+              <p className="mt-2 text-[10px] text-stone-400">
+                +{user.skills.length - 6} more skills
+              </p>
+            )}
           </div>
 
-          {/* RECOMMENDED SKILLS */}
-          <div className="border-t border-stone-100 pt-3">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs font-semibold text-stone-700">
-                Recommended skills
+          {/* Recommended Skills */}
+          <div className="mt-6 border-t border-stone-100 pt-5">
+            <div className="mb-3">
+              <h4 className="text-xs font-semibold text-stone-800">
+                Recommended for you
+              </h4>
+              <p className="mt-1 text-[11px] text-stone-400">
+                Based on your career profile and job trends
               </p>
-              <span className="text-[10px] font-medium text-stone-400">
-                Based on job trends
-              </span>
             </div>
 
             {suggestions.length > 0 ? (
@@ -109,36 +149,39 @@ export function AiSkillSuggestionsCard({ user, onNavigate, onAddSkill }) {
 
                   return (
                     <div
-                      key={idx}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-stone-100 bg-[#FAF8F5]/60 px-3 py-2 transition-colors hover:border-stone-200"
+                      key={`${skill.name}-${idx}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-stone-100 bg-stone-50/60 px-3.5 py-3 transition-colors hover:border-stone-200"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-stone-800">
+                        <p className="text-xs font-semibold text-stone-800">
                           {skill.name}
                         </p>
-                        <p className="mt-0.5 text-[10px] leading-4 text-stone-500">
-                          {skill.reason}
-                        </p>
+
+                        {skill.reason && (
+                          <p className="mt-1 text-[11px] leading-4 text-stone-500">
+                            {skill.reason}
+                          </p>
+                        )}
                       </div>
 
                       <button
                         type="button"
                         disabled={isAdded}
                         onClick={() => handleAddSkill(skill.name)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition-all duration-200 ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold transition ${
                           isAdded
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-[#DC4A1F] text-[#DC4A1F] hover:bg-[#DC4A1F] hover:text-white"
+                            ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border border-[#C84B31]/20 bg-white text-[#C84B31] hover:border-[#C84B31] hover:bg-[#C84B31] hover:text-white"
                         }`}
                       >
                         {isAdded ? (
                           <>
-                            <Check size={11} />
+                            <Check size={12} />
                             Added
                           </>
                         ) : (
                           <>
-                            <Plus size={11} />
+                            <Plus size={12} />
                             Add
                           </>
                         )}
@@ -148,47 +191,56 @@ export function AiSkillSuggestionsCard({ user, onNavigate, onAddSkill }) {
                 })}
               </div>
             ) : (
-              <p className="rounded-lg bg-[#FAF8F5] p-3 text-center text-[11px] text-stone-500">
-                No new skill suggestions available right now.
-              </p>
+              <div className="rounded-xl border border-dashed border-stone-200 bg-stone-50/70 px-4 py-5 text-center">
+                <p className="text-xs font-medium text-stone-600">
+                  You're all caught up!
+                </p>
+                <p className="mt-1 text-[11px] text-stone-400">
+                  No new skill suggestions available right now.
+                </p>
+              </div>
             )}
           </div>
 
           <button
             type="button"
-            onClick={() => onNavigate?.("my-skills")}
-            className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold text-[#DC4A1F] transition-all hover:gap-2.5"
+            onClick={() => onNavigate?.("My Skills")}
+            className="mt-auto inline-flex items-center gap-2 pt-5 text-xs font-semibold text-[#C84B31] transition-all hover:gap-3"
           >
             Explore My Skills
-            <ArrowRight size={13} />
+            <ArrowRight size={14} />
           </button>
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-stone-200 bg-[#FAF8F5]/70 p-5 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-stone-100 text-stone-500">
-            <Lock size={19} />
+        <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-5 py-8 text-center">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDF3F0] text-[#C84B31]">
+            <Lock size={20} />
           </div>
 
-          <h4 className="text-xs font-bold text-stone-800">
+          <h4 className="text-sm font-bold text-stone-800">
             Unlock AI Skill Analysis
           </h4>
 
-          <p className="mx-auto mt-1.5 max-w-xs text-[11px] leading-5 text-stone-500">
-            Complete your profile and set your target job title to unlock
-            personalized skill matching.
+          <p className="mt-2 max-w-xs text-xs leading-5 text-stone-500">
+            Add your skills and target job role to receive personalized
+            recommendations for your career growth.
           </p>
 
           <button
             type="button"
             onClick={() => onNavigate?.("My Profile")}
-            className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#DC4A1F] transition hover:gap-2.5"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#C84B31] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#AD3E28]"
           >
-            Complete Profile ({profileProgress}%)
-            <ArrowRight size={13} />
+            Complete Profile
+            <ArrowRight size={14} />
           </button>
+
+          <p className="mt-2 text-[10px] text-stone-400">
+            Profile completion: {profileProgress}%
+          </p>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -197,93 +249,85 @@ export function LearningRoadmapCard({ user, onNavigate }) {
   const roadmap = user?.roadmap;
   const hasRoadmap = Boolean(roadmap);
 
-  const targetJob = roadmap?.targetJobTitle || user?.targetJobTitle || "Your Target Role";
+  const targetJob =
+    roadmap?.targetJobTitle ||
+    user?.targetJobTitle ||
+    "Your Target Role";
+
   const ready = roadmap?.learned || 0;
   const total = roadmap?.total || 0;
-  const progress = total > 0 ? Math.min((ready / total) * 100, 100) : 0;
+  const progress =
+    total > 0 ? Math.min((ready / total) * 100, 100) : 0;
 
   const missingSkills = (roadmap?.missingSkills || []).slice(0, 3);
 
   return (
-    <div className="relative flex min-h-[330px] h-full flex-col justify-between space-y-4 overflow-hidden rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all duration-200 hover:shadow-md">
+    <section className="flex h-full min-h-[330px] flex-col rounded-2xl border border-stone-200/80 bg-white p-5 transition-shadow duration-200 hover:shadow-md sm:p-6">
+      <CardHeader
+        icon={Compass}
+        title="Learning Roadmap"
+        description="Your personalized career learning path"
+      />
 
-      {/* HEADER */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#C84B31]/15 bg-[#FDF3F0] text-[#C84B31]">
-            <Compass size={19} />
-          </div>
-
-          <div>
-            <h3 className="text-sm font-extrabold text-stone-800">
-              Learning Roadmap
-            </h3>
-            <p className="mt-0.5 text-[11px] text-stone-500">
-              Your personalized learning path
-            </p>
-          </div>
-        </div>
-
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#FDF3F0] px-2 py-1 text-[9px] font-extrabold uppercase text-[#C84B31]">
-          <Zap size={10} className="fill-[#C84B31]" />
-          AI Powered
-        </span>
-      </div>
-
-      {/* CONTENT */}
       {hasRoadmap ? (
-        <div className="flex flex-1 flex-col justify-between space-y-4">
-
-          {/* TARGET ROLE */}
-          <div className="rounded-xl border border-stone-100 bg-[#FAF8F5]/70 p-3">
+        <div className="mt-6 flex flex-1 flex-col">
+          {/* Target Role */}
+          <div className="rounded-xl border border-stone-100 bg-stone-50/70 p-3.5">
             <div className="flex items-center gap-2">
-              <Target size={15} className="text-[#DC4A1F]" />
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">
+              <Target size={15} className="text-[#C84B31]" />
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
                 Your target role
               </p>
             </div>
-            <p className="mt-1 text-sm font-bold text-stone-800">
+
+            <p className="mt-2 text-sm font-bold text-stone-900">
               {targetJob}
             </p>
           </div>
 
-          {/* PROGRESS */}
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-stone-700">
+          {/* Learning Progress */}
+          <div className="mt-6">
+            <div className="mb-2.5 flex items-center justify-between gap-3">
+              <h4 className="text-xs font-semibold text-stone-700">
                 Learning progress
-              </p>
-              <p className="text-[11px] font-bold text-stone-600">
-                {ready} of {total} skills ready
-              </p>
+              </h4>
+
+              <span className="text-[11px] font-semibold tabular-nums text-stone-600">
+                {ready}/{total} skills
+              </span>
             </div>
 
             <div className="h-2 overflow-hidden rounded-full bg-stone-100">
               <div
-                className="h-full rounded-full bg-[#DC4A1F] transition-all duration-500"
+                className="h-full rounded-full bg-[#C84B31] transition-all duration-500"
                 style={{ width: `${progress}%` }}
               />
             </div>
+
+            <p className="mt-2 text-[10px] text-stone-400">
+              {Math.round(progress)}% of your learning goals completed
+            </p>
           </div>
 
-          {/* MISSING SKILLS */}
-          <div>
-            <p className="mb-2.5 text-xs font-semibold text-stone-700">
+          {/* Missing Skills */}
+          <div className="mt-6">
+            <h4 className="mb-3 text-xs font-semibold text-stone-800">
               Skills to learn next
-            </p>
+            </h4>
 
             {missingSkills.length > 0 ? (
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {missingSkills.map((skill, idx) => (
                   <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2"
+                    key={`${skill.name}-${idx}`}
+                    className="flex items-center justify-between gap-3"
                   >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FDF3F0] text-[#DC4A1F]">
-                        <BookOpen size={13} />
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FDF3F0] text-[#C84B31]">
+                        <BookOpen size={14} />
                       </div>
-                      <p className="truncate text-xs font-semibold text-stone-700">
+
+                      <p className="truncate text-xs font-medium text-stone-700">
                         {skill.name}
                       </p>
                     </div>
@@ -291,54 +335,63 @@ export function LearningRoadmapCard({ user, onNavigate }) {
                     <button
                       type="button"
                       onClick={() => onNavigate?.("Career Roadmap")}
-                      className="shrink-0 text-[10px] font-bold text-[#DC4A1F] transition hover:underline"
+                      className="shrink-0 text-[10px] font-semibold text-[#C84B31] transition hover:underline"
                     >
-                      Start learning
+                      Learn
                     </button>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="rounded-lg bg-[#FAF8F5] p-3 text-center text-[11px] text-stone-500">
-                Great progress! No missing skills to show.
-              </p>
+              <div className="rounded-xl bg-emerald-50/60 px-4 py-4 text-center">
+                <CheckCircle2
+                  size={19}
+                  className="mx-auto mb-2 text-emerald-600"
+                />
+                <p className="text-xs font-semibold text-emerald-800">
+                  Great progress!
+                </p>
+                <p className="mt-1 text-[11px] text-emerald-700/80">
+                  No missing skills to show right now.
+                </p>
+              </div>
             )}
           </div>
 
           <button
             type="button"
             onClick={() => onNavigate?.("Career Roadmap")}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#DC4A1F] py-2.5 text-xs font-bold text-[#DC4A1F] transition-all hover:bg-[#DC4A1F] hover:text-white"
+            className="mt-auto flex w-full items-center justify-center gap-2 rounded-xl border border-[#C84B31]/25 py-2.5 text-xs font-semibold text-[#C84B31] transition hover:border-[#C84B31] hover:bg-[#FDF3F0]"
           >
-            Open Full Roadmap
+            View Full Roadmap
             <ArrowRight size={14} />
           </button>
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-stone-200 bg-[#FAF8F5]/70 p-5 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-stone-100 text-stone-500">
-            <GraduationCap size={19} />
+        <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-stone-200 bg-stone-50/60 px-5 py-8 text-center">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FDF3F0] text-[#C84B31]">
+            <GraduationCap size={21} />
           </div>
 
-          <h4 className="text-xs font-bold text-stone-800">
+          <h4 className="text-sm font-bold text-stone-800">
             Your Roadmap Is Not Ready Yet
           </h4>
 
-          <p className="mx-auto mt-1.5 max-w-xs text-[11px] leading-5 text-stone-500">
-            Complete your profile and add your target role to generate a
+          <p className="mt-2 max-w-xs text-xs leading-5 text-stone-500">
+            Add your target role and complete your profile to generate a
             personalized learning roadmap.
           </p>
 
           <button
             type="button"
             onClick={() => onNavigate?.("My Profile")}
-            className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#DC4A1F] transition hover:gap-2.5"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#C84B31] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#AD3E28]"
           >
-            Setup Profile Now
-            <ArrowRight size={13} />
+            Set Up Your Profile
+            <ArrowRight size={14} />
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }

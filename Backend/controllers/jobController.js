@@ -1,5 +1,5 @@
+
 import Job from "../models/Job.js";
-import CompanyProfile from "../models/CompanyProfile.js";
 
 // Create a new job
 export async function createJob(req, res) {
@@ -49,29 +49,17 @@ export async function createJob(req, res) {
   }
 }
 
-// Get jobs posted by the logged-in employer with company logo
+// Get jobs posted by the logged-in employer
 export async function getMyJobs(req, res) {
   try {
-    const [jobs, companyProfile] = await Promise.all([
-      Job.find({
-        employer: req.user._id,
-      }).sort({ createdAt: -1 }),
-
-      CompanyProfile.findOne({
-        user: req.user._id,
-      }).select("companyName logo"),
-    ]);
-
-    const jobsWithCompany = jobs.map((job) => ({
-      ...job.toObject(),
-      companyName: companyProfile?.companyName || "",
-      companyLogo: companyProfile?.logo || "",
-    }));
+    const jobs = await Job.find({
+      employer: req.user._id,
+    }).sort({ createdAt: -1 });
 
     return res.status(200).json({
       success: true,
-      count: jobsWithCompany.length,
-      jobs: jobsWithCompany,
+      count: jobs.length,
+      jobs,
     });
   } catch (error) {
     console.error("Get My Jobs Error:", error);
@@ -79,6 +67,27 @@ export async function getMyJobs(req, res) {
     return res.status(500).json({
       success: false,
       message: "Unable to fetch your posted jobs.",
+    });
+  }
+}
+
+// Add to backend/controllers/jobController.js
+export async function getOpenJobs(req, res) {
+  try {
+    const jobs = await Job.find({ status: "open" })
+      .populate("employer", "name email")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      count: jobs.length,
+      jobs,
+    });
+  } catch (error) {
+    console.error("Get Open Jobs Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch jobs.",
     });
   }
 }

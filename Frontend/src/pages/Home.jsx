@@ -86,61 +86,63 @@ function Hero({ onSearch }) {
           </p>
 
           <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-stone-200 bg-white p-2 shadow-soft sm:rounded-3xl lg:mx-0">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-              {/* Row 1: title + location */}
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {/* Job title or skills */}
-                <label className={fieldClass}>
-                  <Search className="h-5 w-5 shrink-0 text-brand-500" />
-                  <span className="sr-only">Job title or skills</span>
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Job title or skills"
-                    className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
-                  />
-                </label>
+  <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+    {/* Row 1: title + location */}
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {/* Job title or skills */}
+      <label className={fieldClass}>
+        <Search className="h-5 w-5 shrink-0 text-brand-500" />
+        <span className="sr-only">Job title or skills</span>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Job title or skills"
+          className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
+        />
+      </label>
 
-                {/* Location */}
-                <label className={fieldClass}>
-                  <MapPin className="h-5 w-5 shrink-0 text-brand-500" />
-                  <span className="sr-only">City or remote</span>
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="City or Remote"
-                    className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
-                  />
-                </label>
-              </div>
+      {/* Location */}
+      <label className={fieldClass}>
+        <MapPin className="h-5 w-5 shrink-0 text-brand-500" />
+        <span className="sr-only">City or remote</span>
+        <input
+          type="text"
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="City or Remote"
+          className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
+        />
+      </label>
+    </div>
 
-              {/* Row 2: category + search icon button */}
-              <div className="flex gap-2">
-                <Dropdown
-                  id="category-dropdown"
-                  ariaLabel="Job category"
-                  variant="field"
-                  icon={Layers}
-                  placeholder="Select Category"
-                  value={category}
-                  onChange={setCategory}
-                  options={categoryOptions}
-                  className="min-w-0 flex-1"
-                />
+    {/* Row 2: category + search button (Full Width) */}
+    <div className="flex w-full items-center gap-2">
+      <div className="min-w-0 flex-1 [&>*]:w-full">
+        <Dropdown
+          id="category-dropdown"
+          ariaLabel="Job category"
+          variant="field"
+          icon={Layers}
+          placeholder="Select Category"
+          value={category}
+          onChange={setCategory}
+          options={categoryOptions}
+          className="w-full"
+        />
+      </div>
 
-                {/* Search icon button */}
-                <button
-                  type="submit"
-                  className="flex min-h-[50px] w-[54px] shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/20 transition hover:bg-brand-600 sm:rounded-2xl"
-                >
-                  <Search className="h-5 w-5" />
-                  <span className="sr-only">Search</span>
-                </button>
-              </div>
-            </form>
-          </div>
+      {/* Search icon button */}
+      <button
+        type="submit"
+        className="flex min-h-[50px] w-[54px] shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/20 transition hover:bg-brand-600 sm:rounded-2xl"
+      >
+        <Search className="h-5 w-5" />
+        <span className="sr-only">Search</span>
+      </button>
+    </div>
+  </form>
+</div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
             <span className="text-xs font-semibold text-stone-500">
