@@ -3,14 +3,12 @@ import mongoose from "mongoose";
 
 const jobSchema = new mongoose.Schema(
   {
-    // Employer who posted this job
     employer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
 
-    // Basic job information
     title: {
       type: String,
       required: true,
@@ -31,8 +29,11 @@ const jobSchema = new mongoose.Schema(
 
     location: {
       type: String,
-      required: true,
+      required: function () {
+        return this.workMode !== "Remote";
+      },
       trim: true,
+      default: "",
     },
 
     vacancies: {
@@ -95,7 +96,6 @@ const jobSchema = new mongoose.Schema(
       minlength: 20,
     },
 
-    // Job management
     status: {
       type: String,
       enum: ["draft", "open", "paused", "closed"],

@@ -21,7 +21,7 @@ export default function AllApplications({ applicants = [], onStatusChange }) {
   const [status, setStatus] = useState("All");
   const [job, setJob] = useState("All");
   const [sort, setSort] = useState("newest");
-
+console.log("ALL APPLICATIONS DATA:", applicants);
   const jobs = useMemo(
     () => [...new Set(applicants.map((a) => a.job))].sort(),
     [applicants]
@@ -40,11 +40,13 @@ export default function AllApplications({ applicants = [], onStatusChange }) {
 
     return applicants
       .filter((a) => {
-        const matchesQuery =
-          !q ||
-          a.name.toLowerCase().includes(q) ||
-          a.job.toLowerCase().includes(q) ||
-          a.university.toLowerCase().includes(q);
+    
+         const matchesQuery =
+  !q ||
+  (a.name || "").toLowerCase().includes(q) ||
+  (a.job || "").toLowerCase().includes(q) ||
+  (a.university || "").toLowerCase().includes(q);
+
         const matchesStatus = status === "All" || a.status === status;
         const matchesJob = job === "All" || a.job === job;
         return matchesQuery && matchesStatus && matchesJob;

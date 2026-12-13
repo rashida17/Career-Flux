@@ -2,6 +2,8 @@
 import { Router } from "express";
 
 import {
+  applyToJob,
+  getMyApplications,
   getEmployerApplications,
   updateApplicationStatus,
 } from "../controllers/applicationController.js";
@@ -13,20 +15,12 @@ import {
 
 const router = Router();
 
-// Get all applications received on employer's posted jobs
-router.get(
-  "/employer",
-  protect,
-  employerOnly,
-  getEmployerApplications
-);
+// Job Seeker routes
+router.post("/", protect, applyToJob);
+router.get("/my", protect, getMyApplications);
 
-// Update application status
-router.patch(
-  "/:id/status",
-  protect,
-  employerOnly,
-  updateApplicationStatus
-);
+// Employer routes
+router.get("/employer", protect, employerOnly, getEmployerApplications);
+router.patch("/:id/status", protect, employerOnly, updateApplicationStatus);
 
 export default router;

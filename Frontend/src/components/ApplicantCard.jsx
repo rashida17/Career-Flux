@@ -1,6 +1,10 @@
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, GraduationCap } from "lucide-react";
+import {
+  CheckCircle2,
+  GraduationCap,
+  UserRound,
+} from "lucide-react";
 import Dropdown from "./Dropdown";
 
 export default function ApplicantCard({ applicant, onStatusChange }) {
@@ -9,6 +13,21 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
 
   const [toast, setToast] = useState("");
   const [updating, setUpdating] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  const imageUrl =
+    typeof applicant.image === "string"
+      ? applicant.image.trim()
+      : "";
+
+  const applicantName = applicant.name || "Job Seeker";
+
+  // Degree/program instead of university name
+  const qualification =
+    applicant.qualification ||
+    applicant.degree ||
+    applicant.university ||
+    "Not specified";
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -16,6 +35,10 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
     const timer = setTimeout(() => setToast(""), 2800);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [imageUrl]);
 
   const handleStatusChange = async (newStatus) => {
     if (updating || newStatus === applicant.status) return;
@@ -27,7 +50,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
 
       if (success) {
         setToast(
-          `${applicant.name}'s application status changed to ${newStatus}.`
+          `${applicantName}'s application status changed to ${newStatus}.`
         );
       }
     } catch (error) {
@@ -44,53 +67,65 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
         lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_auto] 
         lg:items-center lg:gap-5"
       >
+        {/* Job Seeker Information */}
         <div className="flex min-w-0 items-start gap-3">
-          <img
-            src={applicant.image}
-            alt={applicant.name}
-            className="h-12 w-12 shrink-0 rounded-xl object-cover ring-2 ring-white"
-          />
+          {imageUrl && !imageError ? (
+            <img
+              src={imageUrl}
+              alt={applicantName}
+              onError={() => setImageError(true)}
+              className="h-12 w-12 shrink-0 rounded-xl object-cover ring-2 ring-white"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-2 ring-white">
+              <UserRound size={25} />
+            </div>
+          )}
 
           <div className="min-w-0">
             <h3 className="break-words text-sm font-bold text-slate-900">
-              {applicant.name}
+              {applicantName}
             </h3>
 
             <p className="mt-1 flex items-start gap-1 text-xs leading-5 text-slate-500">
               <GraduationCap size={14} className="mt-0.5 shrink-0" />
-              <span>{applicant.university}</span>
+              <span>
+                Qualification: {qualification}
+              </span>
             </p>
 
             <p className="mt-1 text-[11px] text-slate-400">
-              Applied: {applicant.appliedOn}
+              Applied: {applicant.appliedOn || "Date not available"}
             </p>
           </div>
         </div>
 
+        {/* Job Information */}
         <div className="min-w-0 lg:border-l lg:border-stone-200 lg:pl-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Applied for
           </p>
 
           <p className="mt-1 break-words text-sm font-bold text-slate-800">
-            {applicant.job}
+            {applicant.job || "Job title not available"}
           </p>
 
           <p className="mt-1 text-xs text-slate-500">
             Experience:{" "}
             <span className="font-semibold text-slate-700">
-              {applicant.experience}
+              {applicant.experience || "Not specified"}
             </span>
           </p>
         </div>
 
+        {/* Salary and Status */}
         <div className="min-w-0 lg:border-l lg:border-stone-200 lg:pl-4">
           <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
             Expected salary
           </p>
 
           <p className="mt-1 break-words text-sm font-bold text-slate-800">
-            {applicant.salary}
+            {applicant.salary || "Not specified"}
           </p>
 
           <div className="mt-2">
@@ -103,11 +138,12 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
                     : "bg-brand-50 text-brand-700"
               }`}
             >
-              {applicant.status}
+              {applicant.status || "New"}
             </span>
           </div>
         </div>
 
+        {/* Application Status Dropdown */}
         <div className="flex flex-col gap-2">
           <label className="text-xs font-medium text-slate-500">
             Application status
@@ -115,7 +151,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
 
           <Dropdown
             id={`status-${applicant.id ?? applicant.name}`}
-            ariaLabel={`Application status for ${applicant.name}`}
+            ariaLabel={`Application status for ${applicantName}`}
             value={applicant.status}
             onChange={handleStatusChange}
             variant="compact"
@@ -140,7 +176,9 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
                     : "text-slate-500"
             }`}
           >
-            {updating ? "Updating..." : `Current: ${applicant.status}`}
+            {updating
+              ? "Updating..."
+              : `Current: ${applicant.status || "New"}`}
           </span>
         </div>
       </div>

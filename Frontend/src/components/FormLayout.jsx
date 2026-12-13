@@ -11,7 +11,6 @@ import {
 const URL_REGEX = /^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/\S*)?$/i;
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
-// Today's date in YYYY-MM-DD (local time)
 const todayISO = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -19,9 +18,7 @@ const todayISO = () => {
     .slice(0, 10);
 };
 
-/* Validation */
 function validateField(field, value, values) {
-  // Skip validation when a field is conditionally disabled
   if (field.disabledWhen?.(values) || field.disabled) return "";
 
   const label = (field.label || field.name).toLowerCase();
@@ -45,9 +42,7 @@ function validateField(field, value, values) {
     return bad || "Please enter a valid email address.";
 
   if (field.type === "url" && !URL_REGEX.test(value.trim()))
-    return (
-      bad || "Please enter a valid website URL (e.g. https://company.com)."
-    );
+    return bad || "Please enter a valid website URL (e.g. https://company.com).";
 
   if (field.type === "tel" && value.replace(/\D/g, "").length < 7)
     return bad || "Please enter a valid phone number.";
@@ -61,7 +56,6 @@ function validateField(field, value, values) {
   return field.validate ? field.validate(value, values) || "" : "";
 }
 
-/* Shared Form Layout */
 export default function FormLayout({
   title,
   description,
@@ -92,6 +86,24 @@ export default function FormLayout({
 
   const [errors, setErrors] = useState({});
 
+  // Sync values when asynchronously loaded profile data arrives.
+  const initialValuesKey = JSON.stringify(initialValues);
+
+  useEffect(() => {
+    let parsedValues = {};
+
+    try {
+      parsedValues = JSON.parse(initialValuesKey || "{}");
+    } catch {
+      return;
+    }
+
+    setValues((prev) => ({
+      ...prev,
+      ...parsedValues,
+    }));
+  }, [initialValuesKey]);
+
   const onCompletionChangeRef = useRef(onCompletionChange);
   onCompletionChangeRef.current = onCompletionChange;
 
@@ -112,7 +124,6 @@ export default function FormLayout({
     }));
   };
 
-  // Remove values from conditionally disabled fields before submission
   const getSubmissionValues = () => {
     const submissionValues = { ...values };
 
@@ -132,7 +143,6 @@ export default function FormLayout({
 
     fields.forEach((field) => {
       const msg = validateField(field, values[field.name], values);
-
       if (msg) next[field.name] = msg;
     });
 
@@ -151,12 +161,7 @@ export default function FormLayout({
     const next = {};
 
     fields.forEach((field) => {
-      const message = validateField(
-        field,
-        values[field.name],
-        values,
-      );
-
+      const message = validateField(field, values[field.name], values);
       if (message) next[field.name] = message;
     });
 
@@ -277,7 +282,6 @@ export default function FormLayout({
       noValidate
       className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8"
     >
-      {/* Header */}
       <div className="flex flex-col gap-4 border-b border-stone-100 pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-1 items-start justify-between gap-4">
           <div>
@@ -307,7 +311,6 @@ export default function FormLayout({
         <div className="mt-6">{before(slotProps)}</div>
       )}
 
-      {/* Fields */}
       <div
         className={`mt-6 grid grid-cols-1 gap-5 ${
           columns === 2 ? "md:grid-cols-2" : ""

@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
@@ -82,13 +83,27 @@ function parseExperienceMin(exp = "") {
 }
 
 function normalizeJob(j) {
-  const createdMs = j.createdAt ? new Date(j.createdAt).getTime() : Date.now();
+  const createdMs = j.createdAt
+    ? new Date(j.createdAt).getTime()
+    : Date.now();
+
   const employerObj =
-    j.employer && typeof j.employer === "object" ? j.employer : null;
+    j.employer && typeof j.employer === "object"
+      ? j.employer
+      : null;
 
   return {
-    ...j,
-    id: j._id || j.id,
+  ...j,
+  id: j._id || j.id,
+
+  logoUrl:
+    j.companyLogo ||
+    j.logoUrl ||
+    j.company?.logo ||
+    employerObj?.logo ||
+    "",
+
+  verified: j.verified || false,
     employer_id: employerObj?._id || j.employer || j.employer_id,
     company:
       j.company ||
@@ -482,7 +497,7 @@ function JobDrawer({
 export default function BrowseJobs({
   profile = DEFAULT_PROFILE,
   initialJobs = MOCK_JOBS,
-  initialApplied = [2, 3],
+  initialApplied = [],
   simulateAiFailure = false,
   onNavigate: propOnNavigate,
   onReport,
@@ -506,7 +521,8 @@ export default function BrowseJobs({
   const [showFilters, setShowFilters] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
 
-  const [applied, setApplied] = useState(() => new Set(initialApplied));
+  const [applied, setApplied] = useState(() => new Set());
+  const [applicationsLoading, setApplicationsLoading] = useState(false);
 
   const [applyingId, setApplyingId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -542,9 +558,13 @@ export default function BrowseJobs({
 
     try {
       const token = getAuthToken();
+
       const res = await fetch(`${API_BASE_URL}/api/jobs`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: token
+          ? { Authorization: `Bearer ${token}` }
+          : {},
       });
+
       const data = await res.json();
 
       if (!res.ok) {
@@ -561,7 +581,12 @@ export default function BrowseJobs({
       setLoadState("ready");
     } catch (err) {
       console.error("Error loading jobs from DB:", err);
-      if (Array.isArray(initialJobs) && initialJobs.length > 0 && !getAuthToken()) {
+
+      if (
+        Array.isArray(initialJobs) &&
+        initialJobs.length > 0 &&
+        !getAuthToken()
+      ) {
         setJobs(initialJobs.map(normalizeJob));
         setLoadState("ready");
       } else {
@@ -572,6 +597,66 @@ export default function BrowseJobs({
 
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Load logged-in Job Seeker applications */
+  useEffect(() => {
+    const loadMyApplications = async () => {
+      const token = getAuthToken();
+
+      if (!token) {
+        setApplied(new Set());
+        return;
+      }
+
+      setApplicationsLoading(true);
+
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/api/applications/my`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(
+            data.message || "Unable to load your applications."
+          );
+        }
+
+        const applications = Array.isArray(data)
+          ? data
+          : Array.isArray(data.applications)
+            ? data.applications
+            : [];
+
+        const appliedJobIds = applications
+          .map((application) => {
+            const jobId =
+              application.jobId ||
+              application.job?._id ||
+              application.job;
+
+            return jobId ? String(jobId) : null;
+          })
+          .filter(Boolean);
+
+        setApplied(new Set(appliedJobIds));
+      } catch (error) {
+        console.error("Load My Applications Error:", error);
+        notify(error.message || "Unable to load your applications.");
+      } finally {
+        setApplicationsLoading(false);
+      }
+    };
+
+    loadMyApplications();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -667,7 +752,9 @@ export default function BrowseJobs({
         (!q ||
           j.title.toLowerCase().includes(q) ||
           j.company.toLowerCase().includes(q) ||
-          (j.requiredSkills || []).some((s) => s.toLowerCase().includes(q))) &&
+          (j.requiredSkills || []).some((s) =>
+            s.toLowerCase().includes(q)
+          )) &&
         (!filters.location || j.location === filters.location) &&
         (!filters.industry || j.industry === filters.industry) &&
         expOk(j)
@@ -675,14 +762,16 @@ export default function BrowseJobs({
 
     const by = {
       match: (a, b) => b.m.score - a.m.score,
-      newest: (a, b) => a.job.postedDaysAgo - b.job.postedDaysAgo,
-      closing: (a, b) => daysLeft(a.job) - daysLeft(b.job),
+      newest: (a, b) =>
+        a.job.postedDaysAgo - b.job.postedDaysAgo,
+      closing: (a, b) =>
+        daysLeft(a.job) - daysLeft(b.job),
     }[sort];
 
     out.sort((a, b) => {
       if (mode === "ai") {
-        const aa = applied.has(a.job.id);
-        const bb = applied.has(b.job.id);
+        const aa = applied.has(String(a.job.id));
+        const bb = applied.has(String(b.job.id));
 
         if (aa !== bb) return aa ? 1 : -1;
       }
@@ -732,20 +821,58 @@ export default function BrowseJobs({
     setSort(next === "ai" ? "match" : "newest");
   };
 
-  /* Apply job */
-  const apply = (job) => {
-    if (applied.has(job.id) || applyingId) return;
+  /* Apply job using real backend API */
+  const apply = async (job) => {
+    const jobId = String(job.id);
 
-    setApplyingId(job.id);
+    if (applied.has(jobId) || applyingId || applicationsLoading) {
+      return;
+    }
 
-    setTimeout(() => {
-      setApplied((s) => new Set(s).add(job.id));
-      setApplyingId(null);
+    const token = getAuthToken();
+
+    if (!token) {
+      notify("Please login to apply for this job.");
+      return;
+    }
+
+    try {
+      setApplyingId(jobId);
+
+      const res = await fetch(`${API_BASE_URL}/api/applications`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          jobId,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (res.status === 409) {
+          setApplied((previous) => new Set(previous).add(jobId));
+        }
+
+        throw new Error(
+          data.message || "Unable to submit application."
+        );
+      }
+
+      setApplied((previous) => new Set(previous).add(jobId));
 
       notify(
         `Applied to ${job.title} at ${job.company}. Track it in My Applications.`
       );
-    }, 700);
+    } catch (error) {
+      console.error("Apply Job Error:", error);
+      notify(error.message || "Something went wrong while applying.");
+    } finally {
+      setApplyingId(null);
+    }
   };
 
   /* Report job */
@@ -784,8 +911,8 @@ export default function BrowseJobs({
   ];
 
   const open =
-    list.find(({ job }) => job.id === openId) ||
-    scored.find(({ job }) => job.id === openId) ||
+    list.find(({ job }) => String(job.id) === String(openId)) ||
+    scored.find(({ job }) => String(job.id) === String(openId)) ||
     null;
 
   const reasonFor = (id, m) => aiState.reasons[id] || m.reason;
@@ -793,7 +920,9 @@ export default function BrowseJobs({
   const aiMode = mode === "ai";
 
   const allWeak =
-    aiMode && list.length > 0 && list.every(({ m }) => m.label === "Weak");
+    aiMode &&
+    list.length > 0 &&
+    list.every(({ m }) => m.label === "Weak");
 
   /* ================= JOB CARD DATA MAPPING ================= */
 
@@ -807,7 +936,7 @@ export default function BrowseJobs({
       });
     }
 
-    if (applied.has(job.id)) {
+    if (applied.has(String(job.id))) {
       badges.push({
         label: "Applied",
         tone: "green",
@@ -1286,8 +1415,8 @@ export default function BrowseJobs({
       <JobDrawer
         job={open?.job}
         m={open?.m}
-        applied={open ? applied.has(open.job.id) : false}
-        applying={open ? applyingId === open.job.id : false}
+        applied={open ? applied.has(String(open.job.id)) : false}
+        applying={open ? applyingId === String(open.job.id) : false}
         reason={open ? reasonFor(open.job.id, open.m) : ""}
         aiWritten={open ? Boolean(aiState.reasons[open.job.id]) : false}
         profileReady={profileReady}
