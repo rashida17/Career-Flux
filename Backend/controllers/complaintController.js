@@ -39,11 +39,11 @@ export const submitComplaint = async (req, res, next) => {
       category,
       description,
 
-      // Optional uploaded evidence
+      // Optional evidence uploaded to Cloudinary
       evidence: req.file
         ? {
             fileName: req.file.originalname,
-            filePath: req.file.path,
+            filePath: req.file.cloudUrl,
             mimeType: req.file.mimetype,
             size: req.file.size,
           }
@@ -58,7 +58,6 @@ export const submitComplaint = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // 2. Get complaints submitted by logged-in employer
 export const getEmployerComplaints = async (req, res, next) => {
@@ -76,7 +75,6 @@ export const getEmployerComplaints = async (req, res, next) => {
   }
 };
 
-
 // 3. Admin: Get all complaints
 export const getAllComplaints = async (req, res, next) => {
   try {
@@ -92,7 +90,6 @@ export const getAllComplaints = async (req, res, next) => {
     next(error);
   }
 };
-
 
 // 4. Admin: Update complaint status
 export const updateComplaintStatus = async (req, res, next) => {

@@ -153,14 +153,16 @@ export default function RecentComplaints() {
   };
 
   // Evidence file URL
+  // Cloudinary URL is used directly.
+  // Old local file paths are also supported.
   const evidencePath = selectedComplaint?.evidence?.filePath;
 
-  const evidenceFileName = evidencePath
-    ? evidencePath.split(/[\\/]/).pop()
-    : null;
-
-  const evidenceUrl = evidenceFileName
-    ? `http://localhost:5000/uploads/complaints/${encodeURIComponent(evidenceFileName)}`
+  const evidenceUrl = evidencePath
+    ? /^https?:\/\//i.test(evidencePath)
+      ? evidencePath
+      : `http://localhost:5000/uploads/complaints/${encodeURIComponent(
+          evidencePath.split(/[\\/]/).pop()
+        )}`
     : null;
 
   // Same field styling as Candidate Invitation Modal
@@ -341,7 +343,8 @@ export default function RecentComplaints() {
               aria-modal="true"
               aria-labelledby="complaint-title"
               onClick={(e) => e.stopPropagation()}
-className="custom-popup-scrollbar w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain space-y-4 rounded-2xl border border-stone-200 bg-white p-6 opacity-100 shadow-floating"            >
+              className="custom-popup-scrollbar w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain space-y-4 rounded-2xl border border-stone-200 bg-white p-6 opacity-100 shadow-floating"
+            >
               {/* Popup Header */}
               <div className="flex items-start justify-between border-b border-stone-100 pb-3">
                 <div className="flex items-center gap-3">

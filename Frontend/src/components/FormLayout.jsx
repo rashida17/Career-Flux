@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import {
   FileField,
@@ -18,9 +19,13 @@ const todayISO = () => {
     .slice(0, 10);
 };
 
-/*  validation */
+/* Validation */
 function validateField(field, value, values) {
+  // Skip validation when a field is conditionally disabled
+  if (field.disabledWhen?.(values) || field.disabled) return "";
+
   const label = (field.label || field.name).toLowerCase();
+
   const empty =
     value === null ||
     value === undefined ||
@@ -35,28 +40,33 @@ function validateField(field, value, values) {
   }
 
   const bad = field.invalidMessage;
+
   if (field.type === "email" && !EMAIL_REGEX.test(value))
     return bad || "Please enter a valid email address.";
+
   if (field.type === "url" && !URL_REGEX.test(value.trim()))
     return (
       bad || "Please enter a valid website URL (e.g. https://company.com)."
     );
+
   if (field.type === "tel" && value.replace(/\D/g, "").length < 7)
     return bad || "Please enter a valid phone number.";
+
   if (field.type === "date" && value > todayISO())
     return bad || "The date cannot be in the future.";
+
   if (field.minLength && value.trim().length < field.minLength)
     return bad || `Please enter at least ${field.minLength} characters.`;
 
-  // Custom rule: return an error string, or "" when fine
   return field.validate ? field.validate(value, values) || "" : "";
 }
-/*  shared layout. */
+
+/* Shared Form Layout */
 export default function FormLayout({
   title,
   description,
   submitLabel = "Save",
-  submitPlacement = "header", // "header" | "bottom"
+  submitPlacement = "header",
   bottomSubmitClassName = "",
   nextLabel,
   onNext,
@@ -72,10 +82,16 @@ export default function FormLayout({
 }) {
   const [values, setValues] = useState(() => {
     const base = {};
-    fields.forEach((f) => (base[f.name] = f.type === "file" ? null : ""));
+
+    fields.forEach((f) => {
+      base[f.name] = f.type === "file" ? null : "";
+    });
+
     return { ...base, ...initialValues };
   });
+
   const [errors, setErrors] = useState({});
+
   const onCompletionChangeRef = useRef(onCompletionChange);
   onCompletionChangeRef.current = onCompletionChange;
 
@@ -89,19 +105,42 @@ export default function FormLayout({
 
   const setValue = (name, value) => {
     setValues((prev) => ({ ...prev, [name]: value }));
-    setErrors((prev) => ({ ...prev, [name]: "" }));
+
+    setErrors((prev) => ({
+      ...prev,
+      [name]: "",
+    }));
+  };
+
+  // Remove values from conditionally disabled fields before submission
+  const getSubmissionValues = () => {
+    const submissionValues = { ...values };
+
+    fields.forEach((field) => {
+      if (field.disabledWhen?.(values) || field.disabled) {
+        submissionValues[field.name] = "";
+      }
+    });
+
+    return submissionValues;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+
     const next = {};
-    fields.forEach((f) => {
-      const msg = validateField(f, values[f.name], values);
-      if (msg) next[f.name] = msg;
+
+    fields.forEach((field) => {
+      const msg = validateField(field, values[field.name], values);
+
+      if (msg) next[field.name] = msg;
     });
+
     setErrors(next);
+
     if (Object.keys(next).length) return;
-    onSubmit?.(values);
+
+    onSubmit?.(getSubmissionValues());
   };
 
   const isFormValid = fields.every(
@@ -110,35 +149,51 @@ export default function FormLayout({
 
   const handleNext = () => {
     const next = {};
+
     fields.forEach((field) => {
-      const message = validateField(field, values[field.name], values);
+      const message = validateField(
+        field,
+        values[field.name],
+        values,
+      );
+
       if (message) next[field.name] = message;
     });
+
     setErrors(next);
+
     if (Object.keys(next).length) return;
 
-    onSubmit?.(values);
-    onNext?.(values);
+    const submissionValues = getSubmissionValues();
+
+    onSubmit?.(submissionValues);
+    onNext?.(submissionValues);
   };
 
   const slotProps = { values, setValue };
 
   const renderField = (f) => {
+    const isDisabled =
+      Boolean(f.disabled) || Boolean(f.disabledWhen?.(values));
+
     const common = {
       label: f.label,
-      optional: f.optional,
+      optional: isDisabled ? false : f.optional,
       error: errors[f.name],
     };
 
-    if (f.render)
+    if (f.render) {
       return f.render({
         ...common,
         name: f.name,
         value: values[f.name],
+        values,
+        disabled: isDisabled,
         setValue: (value) => setValue(f.name, value),
       });
+    }
 
-    if (f.type === "select")
+    if (f.type === "select") {
       return (
         <SelectField
           {...common}
@@ -151,8 +206,9 @@ export default function FormLayout({
           id={f.name}
         />
       );
+    }
 
-    if (f.type === "textarea")
+    if (f.type === "textarea") {
       return (
         <TextAreaField
           {...common}
@@ -165,8 +221,9 @@ export default function FormLayout({
           id={f.name}
         />
       );
+    }
 
-    if (f.type === "file")
+    if (f.type === "file") {
       return (
         <FileField
           {...common}
@@ -175,9 +232,12 @@ export default function FormLayout({
           typeLabel={f.typeLabel}
           value={values[f.name]}
           onPick={(file) => setValue(f.name, file)}
-          onReject={(msg) => setErrors((p) => ({ ...p, [f.name]: msg }))}
+          onReject={(msg) =>
+            setErrors((p) => ({ ...p, [f.name]: msg }))
+          }
         />
       );
+    }
 
     return (
       <TextField
@@ -187,13 +247,13 @@ export default function FormLayout({
         name={f.name}
         placeholder={f.placeholder}
         autoComplete={f.autoComplete}
-        disabled={f.disabled}
+        disabled={isDisabled}
         readOnly={f.readOnly}
         max={f.type === "date" ? todayISO() : undefined}
         id={f.name}
         value={values[f.name]}
         onChange={(e) => {
-          if (f.disabled || f.readOnly) return;
+          if (isDisabled || f.readOnly) return;
           setValue(f.name, e.target.value);
         }}
       />
@@ -204,7 +264,7 @@ export default function FormLayout({
     <button
       type="submit"
       className={`rounded-xl bg-brand-500 px-6 py-3 text-sm font-bold
-         text-white transition-colors hover:bg-brand-600 focus:outline-none 
+         text-white transition-colors hover:bg-brand-600 focus:outline-none
          focus-visible:ring-2 focus-visible:ring-brand-300 ${extra}`}
     >
       {submitLabel}
@@ -222,21 +282,30 @@ export default function FormLayout({
         <div className="flex flex-1 items-start justify-between gap-4">
           <div>
             {headerTop}
+
             <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
               {title}
             </h1>
+
             {description && (
-              <p className="mt-1 text-sm text-stone-500">{description}</p>
+              <p className="mt-1 text-sm text-stone-500">
+                {description}
+              </p>
             )}
           </div>
+
           {completedSections && (
             <ProfileProgress completedSections={completedSections} />
           )}
         </div>
-        {submitPlacement === "header" && submitBtn("shrink-0 self-start")}
+
+        {submitPlacement === "header" &&
+          submitBtn("shrink-0 self-start")}
       </div>
 
-      {before && <div className="mt-6">{before(slotProps)}</div>}
+      {before && (
+        <div className="mt-6">{before(slotProps)}</div>
+      )}
 
       {/* Fields */}
       <div
@@ -244,19 +313,24 @@ export default function FormLayout({
           columns === 2 ? "md:grid-cols-2" : ""
         }`}
       >
-        {fields.map((f) => (
-          <div
-            key={f.name}
-            className={
-              columns === 2 &&
-              (f.full || f.type === "file" || f.type === "textarea")
-                ? "md:col-span-2"
-                : ""
-            }
-          >
-            {renderField(f)}
-          </div>
-        ))}
+        {fields.map((f) => {
+          const isDisabled =
+            Boolean(f.disabled) || Boolean(f.disabledWhen?.(values));
+
+          return (
+            <div
+              key={f.name}
+              className={`${
+                columns === 2 &&
+                (f.full || f.type === "file" || f.type === "textarea")
+                  ? "md:col-span-2"
+                  : ""
+              } ${isDisabled ? "opacity-60 grayscale" : ""}`}
+            >
+              {renderField(f)}
+            </div>
+          );
+        })}
       </div>
 
       {submitPlacement === "bottom" && (
@@ -266,6 +340,7 @@ export default function FormLayout({
               ? "min-w-48 px-8"
               : `w-full py-3.5 ${bottomSubmitClassName}`,
           )}
+
           {nextLabel && (
             <button
               type="button"
@@ -279,7 +354,9 @@ export default function FormLayout({
         </div>
       )}
 
-      {after && <div className="mt-8">{after(slotProps)}</div>}
+      {after && (
+        <div className="mt-8">{after(slotProps)}</div>
+      )}
     </form>
   );
 }

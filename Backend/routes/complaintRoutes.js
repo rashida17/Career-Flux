@@ -1,6 +1,7 @@
 
 import express from "express";
-import upload from "../middleware/uploadMiddleware.js";
+import { complaintUpload } from "../middleware/Upload.js";
+
 import {
   submitComplaint,
   getEmployerComplaints,
@@ -21,7 +22,7 @@ router.post(
   "/",
   protect,
   employerOnly,
-  upload.single("evidence"),
+  complaintUpload,
   submitComplaint
 );
 

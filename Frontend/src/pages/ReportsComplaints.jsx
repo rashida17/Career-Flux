@@ -70,7 +70,7 @@ const fields = [
     optional: true,
     accept: "application/pdf,image/png,image/jpeg",
     typeLabel: "PDF or Image",
-    maxSizeMB: 5,
+    maxSizeMB: 2,
   },
 ];
 

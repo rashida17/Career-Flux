@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   BriefcaseBusiness,
@@ -63,6 +64,7 @@ export default function PostJob({ onPostJob }) {
       icon: MapPin,
       placeholder: "e.g. Lahore, Pakistan",
       required: true,
+      disabledWhen: (values) => values.workMode === "Remote",
     },
     {
       name: "vacancies",
@@ -114,7 +116,6 @@ export default function PostJob({ onPostJob }) {
     },
 
     // Application Deadline
-    // Custom render avoids shared FormLayout's future-date restriction.
     {
       name: "deadline",
       label: "Application Deadline",
@@ -158,10 +159,8 @@ export default function PostJob({ onPostJob }) {
         const addSkill = () => {
           const newSkill = skillInput.trim();
 
-          // Empty skill add nahi hogi
           if (!newSkill) return;
 
-          // Duplicate skills allow nahi hongi
           const alreadyExists = value.some(
             (skill) => skill.toLowerCase() === newSkill.toLowerCase(),
           );
@@ -182,7 +181,6 @@ export default function PostJob({ onPostJob }) {
         return (
           <FieldShell label={label} error={error}>
             <div className="w-full space-y-3">
-              {/* Same shared input styling */}
               <div className="relative block">
                 <Code2
                   size={18}
@@ -205,7 +203,6 @@ export default function PostJob({ onPostJob }) {
                   }`}
                 />
 
-                {/* Add button inside input */}
                 <button
                   type="button"
                   onClick={addSkill}
@@ -216,7 +213,6 @@ export default function PostJob({ onPostJob }) {
                 </button>
               </div>
 
-              {/* Added skill chips */}
               {value.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {value.map((skill) => (
@@ -297,7 +293,6 @@ export default function PostJob({ onPostJob }) {
       onPostJob?.(data.job);
     } catch (err) {
       console.error("Job Publishing Error:", err);
-
       setError(err.message || "Something went wrong.");
     } finally {
       setIsSubmitting(false);
