@@ -54,12 +54,7 @@ const sorters = {
 export default function FeaturedJobs({ search, onClear }) {
   const [sortBy, setSortBy] = useState('newest');
   const [activeFilter, setActiveFilter] = useState('All Jobs');
-  const [savedJobs, setSavedJobs] = useState([]);
   const [selectedJob, setSelectedJob] = useState(null); // job shown in the details window
-
-  const toggleSaved = (id) => {
-    setSavedJobs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
 
   const handleClear = () => {
     setActiveFilter('All Jobs');
@@ -188,12 +183,7 @@ export default function FeaturedJobs({ search, onClear }) {
           >
             {visibleJobs.map((job) => (
               <li key={job.id} className="flex w-full min-w-0">
-                <JobCard
-                  job={job}
-                  isSaved={savedJobs.includes(job.id)}
-                  onToggleSave={toggleSaved}
-                  onView={openJob}
-                />
+                <JobCard job={job} onView={openJob} />
               </li>
             ))}
           </ul>
@@ -202,13 +192,13 @@ export default function FeaturedJobs({ search, onClear }) {
         {/* Browse all */}
         <div className="mt-8 text-center">
           <button
-            type="button"
-            onClick={() => alert('Connect this button to your complete jobs listing page.')}
-            className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-500 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-          >
-            Browse all jobs
-            <ArrowRight className="h-4 w-4" />
-          </button>
+  type="button"
+  onClick={() => alert('Connect this button to your complete jobs listing page.')}
+  className="group inline-flex items-center gap-2.5 rounded-full border border-brand-200 bg-brand-50/90 px-6 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-600 hover:bg-brand-600 hover:text-white hover:shadow-md hover:shadow-brand-600/20 active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+>
+  <span>Browse all jobs</span>
+  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+</button>
         </div>
       </div>
 
@@ -216,8 +206,6 @@ export default function FeaturedJobs({ search, onClear }) {
       {selectedJob && (
         <JobDetailsModal
           job={selectedJob}
-          isSaved={savedJobs.includes(selectedJob.id)}
-          onToggleSave={toggleSaved}
           onApply={handleApply}
           onClose={closeJob}
         />

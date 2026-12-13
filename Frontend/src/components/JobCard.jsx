@@ -56,19 +56,19 @@ export default function JobCard({
     (job.postedDaysAgo != null ? formatPosted(job.postedDaysAgo) : "Recently");
 
   return (
-    <div className="group flex h-full min-h-[232px] w-full min-w-0 cursor-pointer flex-col justify-between space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-500/40 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-100">
-      <div className="space-y-3">
-        <div className="flex min-w-0 items-center space-x-3">
+    <div className="group flex h-full min-h-[244px] w-full min-w-0 cursor-pointer flex-col justify-between gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-500/40 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-100">
+      <div className="space-y-3.5">
+        <div className="flex min-w-0 items-center gap-3">
           <CompanyLogo
             logoUrl={companyInfo.logoUrl}
             name={companyInfo.name}
-            className="h-11 w-11 rounded-xl border border-brand-100"
+            className="h-11 w-11 shrink-0 rounded-xl border border-brand-100"
           />
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-0.5">
             <h4 className="truncate text-sm font-bold text-slate-900 transition group-hover:text-brand-500">
               {job.title}
             </h4>
-            <p className="truncate text-[11px] text-slate-400">
+            <p className="truncate text-xs text-slate-400">
               {companyInfo.name}
             </p>
           </div>
@@ -87,36 +87,39 @@ export default function JobCard({
           ))}
         </div>
 
-        <div className="space-y-1 text-xs">
-          <div className="flex items-center gap-1 font-black text-slate-900">
-            <Banknote size={14} className="text-brand-500" />
+        <div className="space-y-2.5 pt-0.5 text-xs">
+          <div className="flex items-center gap-1.5 font-black text-slate-900">
+            <Banknote size={15} className="shrink-0 text-brand-500" />
             <span>{salaryLabel}</span>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-500">
-            <span className="flex items-center gap-1">
-              <Briefcase size={12} className="text-slate-400" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
+            <span className="flex items-center gap-1.5">
+              <Briefcase size={12} className="shrink-0 text-slate-400" />
               {job.level ?? job.experience}
             </span>
-            <span className="flex items-center gap-1">
-              <Clock size={12} className="text-slate-400" />
+            <span className="flex items-center gap-1.5">
+              <Clock size={12} className="shrink-0 text-slate-400" />
               {postedLabel}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-        <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-500">
-          <MapPin size={12} className="text-brand-500" />
-          {job.location}
+      <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+        <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-semibold text-slate-500">
+          <MapPin size={12} className="shrink-0 text-brand-500" />
+          <span className="truncate">{job.location}</span>
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {onToggleSave && (
             <button
               type="button"
               aria-label={isSaved ? "Remove saved job" : "Save job"}
               aria-pressed={isSaved}
-              onClick={(e) => { e.stopPropagation(); onToggleSave(job.id); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSave(job.id);
+              }}
               className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 transition hover:bg-brand-50 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <Bookmark
@@ -127,7 +130,10 @@ export default function JobCard({
           )}
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); onView?.(job); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onView?.(job);
+            }}
             className="inline-flex items-center gap-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
           >
             <span>View</span>

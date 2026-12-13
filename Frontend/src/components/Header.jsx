@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Sparkles,
   Menu,
   X,
   Search,
@@ -8,32 +7,36 @@ import {
   ChevronDown,
   LayoutDashboard,
   Settings,
-  LogOut,
   User,
 } from "lucide-react";
-
-import { useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import Logout from "./Logout";
 import RoleSelectModal from "./RoleSelectModal";
 
 // ==========================================
-// DEFAULT NAVIGATION
+// CONSTANTS & HELPERS
 // ==========================================
 
-const navLinks = [
-  { href: "/#home", label: "Home" },
-  { href: "/#jobs", label: "Jobs" },
-  { href: "/#about", label: "About Us" },
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const DEFAULT_NAV_LINKS = [
+  { href: "/#home", id: "home", label: "Home" },
+  { href: "/#jobs", id: "jobs", label: "Jobs" },
+  { href: "/#about", id: "about", label: "About Us" },
 ];
 
-const profileLinks = [
+const PROFILE_LINKS = [
   { label: "Dashboard", id: "dashboard", icon: LayoutDashboard },
   { label: "My Profile", id: "profile", icon: User },
   { label: "Account Settings", id: "settings", icon: Settings },
 ];
 
-// ==========================================
-// AUTHENTICATION HELPER
-// ==========================================
+const getAuthToken = () =>
+  localStorage.getItem("careerFluxToken") ||
+  sessionStorage.getItem("careerFluxToken") ||
+  localStorage.getItem("token") ||
+  sessionStorage.getItem("token");
 
 const getStoredUser = () => {
   try {
@@ -44,14 +47,15 @@ const getStoredUser = () => {
     if (!storedUser) return null;
 
     const parsed = JSON.parse(storedUser);
-
-    // Support both direct user objects and wrapped user objects.
     return parsed.user || parsed.data?.user || parsed;
   } catch (error) {
     console.error("Unable to read authenticated user:", error);
     return null;
   }
 };
+
+const focusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2";
 
 // ==========================================
 // MAIN HEADER COMPONENT
@@ -62,16 +66,17 @@ export default function Header({
   onSearch,
   onNavigate,
   onLogout,
-  navItems = navLinks,
+  navItems = DEFAULT_NAV_LINKS,
   user: userProp,
   role: roleProp,
+  unreadNotifications = 0,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  // UI states
-  const [user, setUser] = useState(() => userProp || getStoredUser());
-  const [profileData, setProfileData] = useState(null); // Holds live profile data (full_name, photo)
-
+  // State
+  const [storedUser, setStoredUser] = useState(() => getStoredUser());
+  const [profileData, setProfileData] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -80,101 +85,28 @@ export default function Header({
 
   const dropdownRef = useRef(null);
 
-  // ==========================================
-  // FETCH JOB SEEKER PROFILE DATA FROM BACKEND
-  // ==========================================
+  // Derive active user (prop takes priority, falls back to storage)
+  const user = userProp !== undefined ? userProp : storedUser;
+  const isAuthenticated = Boolean(user);
 
-  const fetchProfile = async () => {
-    const currentUser = userProp || getStoredUser();
-    if (!currentUser) {
-      setProfileData(null);
-      return;
-    }
-
-    const role = roleProp || currentUser?.role || "jobseeker";
-    if (role === "jobseeker") {
-      try {
-        const token =
-          localStorage.getItem("careerFluxToken") ||
-          sessionStorage.getItem("careerFluxToken") ||
-          localStorage.getItem("token") ||
-          sessionStorage.getItem("token");
-
-        if (!token) {
-          setProfileData(null);
-          return;
-        }
-
-        const res = await fetch("http://localhost:5000/api/jobseeker/profile", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data.profile) {
-            setProfileData(data.profile);
-          }
-        } else {
-          setProfileData(null);
-        }
-      } catch (err) {
-        console.error("Failed to fetch header profile details:", err);
-      }
-    }
-  };
-
-  useEffect(() => {
-    fetchProfile();
-
-    const handleProfileUpdate = () => {
-      fetchProfile();
-    };
-
-    const handleAuthChange = () => {
-      setUser(userProp || getStoredUser());
-      fetchProfile();
-    };
-
-    window.addEventListener("careerFluxProfileUpdate", handleProfileUpdate);
-    window.addEventListener("careerFluxAuthChange", handleAuthChange);
-    window.addEventListener("storage", handleAuthChange);
-
-    return () => {
-      window.removeEventListener("careerFluxProfileUpdate", handleProfileUpdate);
-      window.removeEventListener("careerFluxAuthChange", handleAuthChange);
-      window.removeEventListener("storage", handleAuthChange);
-    };
-  }, [userProp, roleProp]);
-
-  // ==========================================
-  // ROLE DETECTION
-  // ==========================================
-
-  const role =
+  const rawRole =
     roleProp ||
     user?.role ||
     user?.userType ||
     user?.type ||
     "jobseeker";
-
-  const normalizedRole =
-    role === "provider" ? "employer" : role;
-
-  const isAuthenticated = Boolean(user);
-
+  const normalizedRole = rawRole === "provider" ? "employer" : rawRole;
   const isEmployer = normalizedRole === "employer";
-  const isJobSeeker = normalizedRole === "jobseeker";
 
   const dashboardPath = isEmployer
     ? "/employerdashboard"
     : "/jobseekerdashboard";
 
-  // Use live profile full_name if available, fallback to user name or role name
   const displayName =
     profileData?.full_name ||
     profileData?.fullName ||
+    profileData?.companyName ||
+    profileData?.company_name ||
     user?.name ||
     user?.firstName ||
     (isEmployer
@@ -183,14 +115,107 @@ export default function Header({
       ? "Admin"
       : "Job Seeker");
 
-  // Use live profile photo if available, fallback to user avatar
   const avatarUrl =
     profileData?.photo ||
+    profileData?.logo ||
+    profileData?.companyLogo ||
+    profileData?.company_logo ||
     user?.avatar ||
-    user?.profilePicture;
+    user?.profilePicture ||
+    user?.logo ||
+    user?.companyLogo ||
+    user?.company_logo;
+
+  // Active nav check based on current route/hash
+  const isNavLinkActive = (href, index) => {
+    const currentFull = `${location.pathname}${location.hash}`;
+    if (currentFull === href) return true;
+    if (
+      location.pathname === "/" &&
+      !location.hash &&
+      index === 0
+    ) {
+      return true;
+    }
+    return false;
+  };
 
   // ==========================================
-  // CLOSE DROPDOWNS WHEN CLICKING OUTSIDE
+  // FETCH PROFILE DATA (JOB SEEKER & EMPLOYER)
+  // ==========================================
+
+  const fetchProfile = useCallback(
+    async (signal) => {
+      if (!user) {
+        setProfileData(null);
+        return;
+      }
+
+      const token = getAuthToken();
+      if (!token) {
+        setProfileData(null);
+        return;
+      }
+
+      const endpoint =
+        normalizedRole === "employer"
+          ? `${API_BASE_URL}/api/employer/profile`
+          : normalizedRole === "jobseeker"
+          ? `${API_BASE_URL}/api/jobseeker/profile`
+          : null;
+
+      if (!endpoint) {
+        setProfileData(null);
+        return;
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal,
+        });
+
+        if (signal?.aborted) return;
+
+        if (res.ok) {
+          const data = await res.json();
+          setProfileData(data.profile || data.employer || data || null);
+        } else {
+          setProfileData(null);
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error("Failed to fetch header profile details:", err);
+        }
+      }
+    },
+    [user, normalizedRole]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchProfile(controller.signal);
+
+    const handleProfileUpdate = () => fetchProfile();
+    const handleAuthChange = () => setStoredUser(getStoredUser());
+
+    window.addEventListener("careerFluxProfileUpdate", handleProfileUpdate);
+    window.addEventListener("careerFluxAuthChange", handleAuthChange);
+    window.addEventListener("storage", handleAuthChange);
+
+    return () => {
+      controller.abort();
+      window.removeEventListener(
+        "careerFluxProfileUpdate",
+        handleProfileUpdate
+      );
+      window.removeEventListener("careerFluxAuthChange", handleAuthChange);
+      window.removeEventListener("storage", handleAuthChange);
+    };
+  }, [fetchProfile]);
+
+  // ==========================================
+  // CLOSE MENUS ON OUTSIDE CLICK OR ESCAPE
   // ==========================================
 
   useEffect(() => {
@@ -204,15 +229,25 @@ export default function Header({
       }
     };
 
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setProfileOpen(false);
+        setNotificationsOpen(false);
+        setMenuOpen(false);
+      }
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
   // ==========================================
-  // AUTHENTICATION ACTIONS
+  // HANDLERS
   // ==========================================
 
   const openAuth = (mode) => {
@@ -226,85 +261,44 @@ export default function Header({
     if (mode === "Login") {
       setRoleOpen(false);
       navigate("/login");
-    }
-
-    if (mode === "Register") {
+    } else if (mode === "Register") {
       setRoleOpen(true);
     }
   };
 
   const handleRoleSelect = (selectedRole) => {
     setRoleOpen(false);
-
-    const type =
-      selectedRole === "provider" ? "employer" : "jobseeker";
-
+    const type = selectedRole === "provider" ? "employer" : "jobseeker";
     navigate(`/signup?type=${type}`);
   };
-
-  const handleLogout = () => {
-    setProfileOpen(false);
-    setNotificationsOpen(false);
-
-    // Remove user information
-    localStorage.removeItem("careerFluxUser");
-    sessionStorage.removeItem("careerFluxUser");
-
-    // Remove authentication tokens
-    localStorage.removeItem("careerFluxToken");
-    sessionStorage.removeItem("careerFluxToken");
-    localStorage.removeItem("token");
-    sessionStorage.removeItem("token");
-
-    // Update Header immediately & clear profile data
-    setUser(null);
-    setProfileData(null);
-
-    window.dispatchEvent(
-      new Event("careerFluxAuthChange")
-    );
-
-    navigate("/");
-  };
-
-  // ==========================================
-  // NAVIGATION
-  // ==========================================
 
   const handleNavigate = (id) => {
     setProfileOpen(false);
     setNotificationsOpen(false);
     setMenuOpen(false);
 
-    if (id === "dashboard") {
-      if (onNavigate) {
-        onNavigate(id);
-      } else {
-        navigate(dashboardPath);
-      }
-      return;
-    }
-
     if (onNavigate) {
       onNavigate(id);
       return;
     }
 
-    if (id === "home") navigate("/#home");
-    if (id === "jobs") navigate("/#jobs");
-    if (id === "about") navigate("/#about");
+    if (id === "dashboard") {
+      navigate(dashboardPath);
+    } else if (id === "home") {
+      navigate("/#home");
+    } else if (id === "jobs") {
+      navigate("/#jobs");
+    } else if (id === "about") {
+      navigate("/#about");
+    }
   };
-
-  // ==========================================
-  // SEARCH
-  // ==========================================
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
-
     const query = searchQuery.trim();
-
     if (!query) return;
+
+    setMenuOpen(false);
 
     if (onSearch) {
       onSearch(query);
@@ -314,33 +308,23 @@ export default function Header({
   };
 
   // ==========================================
-  // COMMON LOGO
+  // SHARED LOGO
   // ==========================================
 
   const Logo = () => (
     <button
       type="button"
       onClick={() =>
-        isAuthenticated
-          ? handleNavigate("dashboard")
-          : navigate("/")
+        isAuthenticated ? handleNavigate("dashboard") : navigate("/")
       }
-      className="group flex shrink-0 items-center gap-2.5 text-left"
+      className={`group flex shrink-0 items-center rounded-xl text-left ${focusRingClass}`}
       aria-label="CareerFlux home"
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-500 text-white shadow-lg shadow-brand-500/20 transition-transform group-hover:scale-105">
-        <Sparkles className="h-5 w-5" />
-      </span>
-
-      <span className="flex flex-col">
-        <span className="text-[23px] font-extrabold leading-tight tracking-tight text-slate-900">
-          Career<span className="text-brand-500">Flux</span>
-        </span>
-
-        <span className="-mt-0.5 text-[9px] font-extrabold uppercase tracking-[0.17em] text-stone-400">
-          Career &amp; Talent Platform
-        </span>
-      </span>
+      <img
+        src="/CareerFlux-logo-transparent.png"
+        alt="CareerFlux"
+        className="h-9 w-auto max-w-[155px] object-contain transition-transform duration-200 group-hover:scale-[1.03] sm:h-10 sm:max-w-[175px]"
+      />
     </button>
   );
 
@@ -351,38 +335,40 @@ export default function Header({
   if (!isAuthenticated) {
     return (
       <>
-        <header className="sticky top-0 z-50 border-b border-stone-100 bg-white/95 backdrop-blur-md">
-
-          <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-
+        <header className="sticky top-0 z-50 border-b border-stone-200/70 bg-white/95 backdrop-blur-md">
+          <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
             <Logo />
 
             {/* Desktop Navigation */}
-
-            <nav className="hidden items-center gap-8 md:flex">
-              {navItems.map((link, index) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  className={
-                    index === 0
-                      ? "text-sm font-bold text-brand-500"
-                      : "text-sm font-semibold text-stone-600 transition hover:text-brand-500"
-                  }
-                >
-                  {link.label}
-                </a>
-              ))}
+            <nav
+              aria-label="Main navigation"
+              className="hidden items-center gap-8 md:flex"
+            >
+              {navItems.map((link, index) => {
+                const active = isNavLinkActive(link.href, index);
+                return (
+                  <Link
+                    key={link.href}
+                    to={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`rounded-lg px-1 py-1 text-sm transition ${focusRingClass} ${
+                      active
+                        ? "font-bold text-brand-500"
+                        : "font-semibold text-stone-600 hover:text-brand-500"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
             </nav>
 
-            {/* Guest Authentication Buttons */}
-
+            {/* Guest Actions */}
             <div className="flex items-center gap-2 sm:gap-3">
-
               <button
                 type="button"
                 onClick={() => openAuth("Login")}
-                className="rounded-xl px-2.5 py-2 text-sm font-bold text-slate-700 transition hover:text-brand-500 sm:px-4"
+                className={`h-10 rounded-xl px-3 text-sm font-bold text-slate-700 transition hover:bg-stone-50 hover:text-brand-500 sm:px-4 ${focusRingClass}`}
               >
                 Sign In
               </button>
@@ -390,7 +376,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => openAuth("Register")}
-                className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-brand-500/20 transition hover:-translate-y-0.5 hover:bg-brand-600 sm:px-5"
+                className={`h-10 rounded-xl bg-brand-500 px-4 text-sm font-bold text-white shadow-sm shadow-brand-500/20 transition hover:-translate-y-0.5 hover:bg-brand-600 sm:px-5 ${focusRingClass}`}
               >
                 Register
               </button>
@@ -398,8 +384,9 @@ export default function Header({
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
+                aria-expanded={menuOpen}
                 aria-label="Toggle navigation menu"
-                className="ml-1 flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-700 md:hidden"
+                className={`ml-0.5 flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-700 transition hover:bg-stone-50 md:hidden ${focusRingClass}`}
               >
                 {menuOpen ? (
                   <X className="h-5 w-5" />
@@ -407,29 +394,38 @@ export default function Header({
                   <Menu className="h-5 w-5" />
                 )}
               </button>
-
             </div>
           </div>
 
-          {/* Guest Mobile Navigation */}
-
+          {/* Guest Mobile Drawer */}
           {menuOpen && (
-            <nav className="border-t border-stone-100 bg-white px-5 py-3 md:hidden">
-              {navItems.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-stone-600 hover:bg-brand-50 hover:text-brand-600"
-                >
-                  {link.label}
-                </a>
-              ))}
+            <nav
+              aria-label="Mobile navigation"
+              className="border-t border-stone-100 bg-white px-4 py-3 md:hidden"
+            >
+              <div className="flex flex-col gap-1">
+                {navItems.map((link, index) => {
+                  const active = isNavLinkActive(link.href, index);
+                  return (
+                    <Link
+                      key={link.href}
+                      to={link.href}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setMenuOpen(false)}
+                      className={`rounded-xl px-3 py-2.5 text-sm transition ${focusRingClass} ${
+                        active
+                          ? "bg-brand-50 font-bold text-brand-600"
+                          : "font-semibold text-stone-600 hover:bg-stone-50 hover:text-brand-600"
+                      }`}
+                    >
+                      {link.label}
+                    </Link>
+                  );
+                })}
+              </div>
             </nav>
           )}
         </header>
-
-        {/* Registration Role Selection Modal */}
 
         {roleOpen && (
           <RoleSelectModal
@@ -451,47 +447,50 @@ export default function Header({
 
   return (
     <header className="sticky top-0 z-50 border-b border-stone-200/70 bg-white/95 backdrop-blur-md">
-
-      <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-
+      <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Logo />
 
         {/* Authenticated Desktop Navigation */}
-
-        <nav className="hidden items-center gap-7 lg:flex">
-          {navItems.map((link) => (
-            <button
-              key={link.href}
-              type="button"
-              onClick={() =>
-                handleNavigate(
-                  link.label.toLowerCase().replace(" us", "")
-                )
-              }
-              className="text-sm font-semibold text-stone-600 transition hover:text-brand-500"
-            >
-              {link.label}
-            </button>
-          ))}
+        <nav
+          aria-label="Main navigation"
+          className="hidden items-center gap-7 lg:flex"
+        >
+          {navItems.map((link, index) => {
+            const navId =
+              link.id || link.label.toLowerCase().replace(" us", "");
+            const active = isNavLinkActive(link.href, index);
+            return (
+              <button
+                key={link.href}
+                type="button"
+                onClick={() => handleNavigate(navId)}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-lg px-1 py-1 text-sm transition ${focusRingClass} ${
+                  active
+                    ? "font-bold text-brand-500"
+                    : "font-semibold text-stone-600 hover:text-brand-500"
+                }`}
+              >
+                {link.label}
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Authenticated Right Side */}
-
+        {/* Right Controls (Unified 40px Height) */}
         <div
           ref={dropdownRef}
-          className="flex items-center gap-2 sm:gap-3"
+          className="flex items-center gap-2 sm:gap-2.5"
         >
-
-          {/* Search */}
-
+          {/* Desktop Search */}
           <form
             onSubmit={handleSearchSubmit}
-            className="hidden w-52 items-center gap-2 rounded-2xl border border-stone-200 bg-stone-50/80 px-3.5 py-2 transition-all focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500/20 md:flex lg:w-64"
+            className="hidden h-10 w-52 items-center gap-2 rounded-full border border-stone-200/90 bg-stone-50/90 px-3.5 transition-all duration-150 focus-within:border-brand-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-brand-500/10 md:flex lg:w-64"
           >
             <Search className="h-4 w-4 shrink-0 text-brand-500" />
 
             <input
-              type="search"
+              type="text"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder={
@@ -499,13 +498,26 @@ export default function Header({
                   ? "Search candidates..."
                   : "Search jobs, companies..."
               }
-              className="min-w-0 w-full bg-transparent text-sm font-medium text-slate-800 outline-none placeholder:text-stone-400"
+              className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-800 outline-none placeholder:text-stone-400"
               aria-label="Search"
             />
+
+            {searchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  onSearch?.("");
+                }}
+                aria-label="Clear search"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-200/70 hover:text-slate-700"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </form>
 
           {/* Notifications */}
-
           <div className="relative">
             <button
               type="button"
@@ -513,48 +525,48 @@ export default function Header({
                 setNotificationsOpen((open) => !open);
                 setProfileOpen(false);
               }}
-              className="relative flex h-10 w-10 items-center justify-center rounded-2xl border border-stone-200/80 text-slate-700 transition hover:border-brand-500/40 hover:bg-brand-50 hover:text-brand-500"
-              aria-label="Notifications"
+              aria-expanded={notificationsOpen}
+              aria-label={
+                unreadNotifications > 0
+                  ? `Notifications (${unreadNotifications} unread)`
+                  : "Notifications"
+              }
+              className={`relative flex h-10 w-10 items-center justify-center rounded-full border border-stone-200/90 text-slate-700 transition hover:border-brand-500/40 hover:bg-brand-50 hover:text-brand-500 ${focusRingClass}`}
             >
-              <Bell className="h-5 w-5" />
-
-              <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white" />
+              <Bell className="h-[18px] w-[18px]" />
+              {unreadNotifications > 0 && (
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white" />
+              )}
             </button>
 
             {notificationsOpen && (
               <div className="absolute right-0 z-50 mt-2.5 w-72 rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xl shadow-stone-900/10">
-
                 <h3 className="border-b border-stone-100 pb-2.5 text-xs font-bold text-slate-900">
                   Notifications
                 </h3>
-
                 <p className="mt-3 rounded-xl bg-stone-50 p-3 text-xs text-stone-500">
                   You are all caught up. New notifications will appear here.
                 </p>
-
               </div>
             )}
           </div>
 
           {/* Profile Dropdown */}
-
           <div className="relative">
-
             <button
               type="button"
               onClick={() => {
                 setProfileOpen((open) => !open);
                 setNotificationsOpen(false);
               }}
-              className={`flex h-10 items-center gap-2 rounded-full border py-1 pl-1 pr-2 sm:pr-3 ${
+              className={`flex h-10 items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 transition sm:pr-3 ${focusRingClass} ${
                 profileOpen
                   ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/15"
-                  : "border-stone-200/80 hover:border-stone-300 hover:bg-stone-50"
+                  : "border-stone-200/90 hover:border-stone-300 hover:bg-stone-50"
               }`}
               aria-expanded={profileOpen}
               aria-label="Open user profile menu"
             >
-
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
@@ -567,7 +579,7 @@ export default function Header({
                 </span>
               )}
 
-              <span className="hidden text-xs font-bold text-slate-800 sm:inline max-w-[120px] truncate">
+              <span className="hidden max-w-[120px] truncate text-xs font-bold text-slate-800 sm:inline">
                 {displayName}
               </span>
 
@@ -576,70 +588,67 @@ export default function Header({
                   profileOpen ? "rotate-180 text-brand-500" : ""
                 }`}
               />
-
             </button>
 
             {profileOpen && (
               <div className="absolute right-0 z-50 mt-2.5 w-56 rounded-2xl border border-stone-200 bg-white p-1.5 shadow-xl shadow-stone-900/10">
-
                 <div className="border-b border-stone-100 px-3 py-2">
-
                   <p className="truncate text-xs font-bold text-slate-900">
                     {displayName}
                   </p>
-
-                  <p className="mt-0.5 text-[10px] capitalize text-stone-500">
+                  <p className="mt-0.5 text-[11px] capitalize text-stone-500">
                     {normalizedRole === "employer"
                       ? "Employer"
                       : normalizedRole === "admin"
                       ? "Admin"
                       : "Job Seeker"}
                   </p>
-
                 </div>
 
                 <div className="space-y-0.5 py-1">
-
-                  {profileLinks.map((link) => {
+                  {PROFILE_LINKS.map((link) => {
                     const Icon = link.icon || User;
-
                     return (
                       <button
                         key={link.id}
                         type="button"
                         onClick={() => handleNavigate(link.id)}
-                        className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-brand-50 hover:text-brand-500"
+                        className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:bg-brand-50 hover:text-brand-500 ${focusRingClass}`}
                       >
                         <Icon className="h-4 w-4 shrink-0 text-stone-400 group-hover:text-brand-500" />
-
                         {link.label}
                       </button>
                     );
                   })}
-
                 </div>
 
                 <div className="my-1 border-t border-stone-100" />
 
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-brand-500 transition hover:bg-brand-50"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign Out
-                </button>
-
+                <Logout
+                  label="Logout"
+                  redirectTo="/login"
+                  onBeforeLogout={() => {
+                    setProfileOpen(false);
+                    setNotificationsOpen(false);
+                    setMenuOpen(false);
+                  }}
+                  onAfterLogout={() => {
+                    setStoredUser(null);
+                    setProfileData(null);
+                    onLogout?.();
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-brand-500 transition hover:bg-brand-50 ${focusRingClass}`}
+                />
               </div>
             )}
           </div>
 
-          {/* Mobile Menu Button */}
-
+          {/* Mobile Menu Toggle */}
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-200 text-slate-700 lg:hidden"
+            aria-expanded={menuOpen}
+            className={`flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 text-slate-700 transition hover:bg-stone-50 lg:hidden ${focusRingClass}`}
             aria-label="Toggle navigation menu"
           >
             {menuOpen ? (
@@ -648,36 +657,59 @@ export default function Header({
               <Menu className="h-5 w-5" />
             )}
           </button>
-
         </div>
       </div>
 
-      {/* Authenticated Mobile Navigation */}
-
+      {/* Authenticated Mobile Navigation & Search */}
       {menuOpen && (
-        <nav className="border-t border-stone-100 bg-white px-4 py-3 lg:hidden">
-
-          <div className="mx-auto flex max-w-7xl flex-col gap-1">
-
-            {navItems.map((link) => (
-              <button
-                key={link.href}
-                type="button"
-                onClick={() =>
-                  handleNavigate(
-                    link.label.toLowerCase().replace(" us", "")
-                  )
+        <nav
+          aria-label="Mobile navigation"
+          className="border-t border-stone-100 bg-white px-4 py-3 lg:hidden"
+        >
+          <div className="mx-auto flex max-w-7xl flex-col gap-2">
+            {/* Mobile Search */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 focus-within:border-brand-500 focus-within:bg-white md:hidden"
+            >
+              <Search className="h-4 w-4 shrink-0 text-brand-500" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={
+                  isEmployer
+                    ? "Search candidates..."
+                    : "Search jobs, companies..."
                 }
-                className="rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-stone-600 transition hover:bg-brand-50 hover:text-brand-500"
-              >
-                {link.label}
-              </button>
-            ))}
+                className="w-full min-w-0 bg-transparent text-sm font-medium text-slate-800 outline-none placeholder:text-stone-400"
+                aria-label="Search"
+              />
+            </form>
 
+            {navItems.map((link, index) => {
+              const navId =
+                link.id || link.label.toLowerCase().replace(" us", "");
+              const active = isNavLinkActive(link.href, index);
+              return (
+                <button
+                  key={link.href}
+                  type="button"
+                  onClick={() => handleNavigate(navId)}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-xl px-3 py-2.5 text-left text-sm transition ${focusRingClass} ${
+                    active
+                      ? "bg-brand-50 font-bold text-brand-600"
+                      : "font-semibold text-stone-600 hover:bg-stone-50 hover:text-brand-500"
+                  }`}
+                >
+                  {link.label}
+                </button>
+              );
+            })}
           </div>
         </nav>
       )}
-
     </header>
   );
 }
