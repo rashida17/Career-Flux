@@ -1,18 +1,15 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import JobCard from "../components/JobCard";
+
 import {
   BriefcaseBusiness,
-  MapPin,
-  CalendarDays,
-  Users,
-  Trash2,
-  XCircle,
-  Eye,
-  X,
-  Clock,
   Check,
-  GraduationCap,
+  XCircle,
+  X,
+  Pencil,
+  LoaderCircle,
 } from "lucide-react";
 
 // Company Logo Component
@@ -51,12 +48,23 @@ const statusStyles = {
   Closed: "bg-stone-100 text-slate-500 border-stone-200",
 };
 
-export default function MyPostedJobs({ onDelete, onClose }) {
+export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
   const [jobs, setJobs] = useState([]);
   const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedJob, setSelectedJob] = useState(null);
+
+  const [isClosing, setIsClosing] = useState(false);
+  const [actionError, setActionError] = useState("");
+
+  // Convert backend status into frontend status
+  const getJobStatus = (status) => {
+    if (status === "open") return "Active";
+    if (status === "closed") return "Closed";
+
+    return status?.charAt(0).toUpperCase() + status?.slice(1);
+  };
 
   // Fetch logged-in employer's jobs
   useEffect(() => {
@@ -86,7 +94,9 @@ export default function MyPostedJobs({ onDelete, onClose }) {
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || "Unable to fetch posted jobs.");
+          throw new Error(
+            data.message || "Unable to fetch posted jobs."
+          );
         }
 
         setJobs(data.jobs || []);
@@ -106,7 +116,7 @@ export default function MyPostedJobs({ onDelete, onClose }) {
     if (!selectedJob) return;
 
     const onKey = (e) => {
-      if (e.key === "Escape") setSelectedJob(null);
+      if (e.key === "Escape") closePopup();
     };
 
     const previous = document.body.style.overflow;
@@ -119,14 +129,6 @@ export default function MyPostedJobs({ onDelete, onClose }) {
       document.body.style.overflow = previous;
     };
   }, [selectedJob]);
-
-  // Convert backend status into frontend status
-  const getJobStatus = (status) => {
-    if (status === "open") return "Active";
-    if (status === "closed") return "Closed";
-
-    return status?.charAt(0).toUpperCase() + status?.slice(1);
-  };
 
   // Filter jobs
   const filteredJobs = jobs.filter((job) => {
@@ -148,20 +150,80 @@ export default function MyPostedJobs({ onDelete, onClose }) {
     });
   };
 
-  const closePopup = () => setSelectedJob(null);
+  const closePopup = () => {
+    if (isClosing) return;
 
-  const handleCloseJob = () => {
-    if (!selectedJob) return;
-
-    onClose?.(selectedJob._id);
-    closePopup();
+    setSelectedJob(null);
+    setActionError("");
   };
 
-  const handleDelete = () => {
+  // Manually close a job
+  const handleCloseJob = async () => {
+    if (!selectedJob || isClosing) return;
+
+    setActionError("");
+
+    const token =
+      localStorage.getItem("careerFluxToken") ||
+      sessionStorage.getItem("careerFluxToken");
+
+    if (!token) {
+      setActionError("Please login again to close this job.");
+      return;
+    }
+
+    try {
+      setIsClosing(true);
+
+      const response = await fetch(
+        `http://localhost:5000/api/jobs/${selectedJob._id}/close`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to close this job."
+        );
+      }
+
+      const updatedJob = data.job
+        ? { ...selectedJob, ...data.job }
+        : { ...selectedJob, status: "closed" };
+
+      setJobs((previousJobs) =>
+        previousJobs.map((job) =>
+          job._id === selectedJob._id ? updatedJob : job
+        )
+      );
+
+      setSelectedJob(updatedJob);
+
+      onClose?.(selectedJob._id);
+    } catch (err) {
+      console.error("Close Job Error:", err);
+      setActionError(err.message || "Something went wrong.");
+    } finally {
+      setIsClosing(false);
+    }
+  };
+
+  // Navigate to original Post Job page for editing
+  const handleEditJob = () => {
     if (!selectedJob) return;
 
-    onDelete?.(selectedJob._id);
-    closePopup();
+    const jobToEdit = selectedJob;
+
+    setSelectedJob(null);
+    setActionError("");
+
+    onEdit?.(jobToEdit);
   };
 
   const selectedStatus = selectedJob
@@ -245,141 +307,26 @@ export default function MyPostedJobs({ onDelete, onClose }) {
         </div>
       )}
 
-      {/* Jobs Grid */}
+      {/* Jobs Grid - Shared JobCard Component */}
       {!loading && !error && filteredJobs.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))] justify-start gap-4">
-          {filteredJobs.map((job) => {
-            const status = getJobStatus(job.status);
-            const skills = Array.isArray(job.skills) ? job.skills : [];
-
-            return (
-              <article
-                key={job._id}
-                className="group flex h-full min-h-[232px] w-[280px] max-w-full cursor-pointer flex-col justify-between space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm outline-none transition hover:border-brand-500/40 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-100"
-                onClick={() => setSelectedJob(job)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedJob(job);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label={`View details of ${job.title}`}
-              >
-                <div className="space-y-3">
-                  {/* Job Header */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center space-x-3">
-                      <CompanyLogo
-                        logo={job.companyLogo}
-                        companyName={job.companyName}
-                        size={20}
-                        className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-brand-200 bg-brand-50 text-brand-500"
-                      />
-
-                      <div className="min-w-0">
-                        <h4 className="truncate text-sm font-bold text-slate-900 transition group-hover:text-brand-500">
-                          {job.title}
-                        </h4>
-
-                        <p className="truncate text-[11px] text-slate-400">
-                          {job.companyName || job.workMode || "Work mode not specified"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`shrink-0 rounded-lg border px-2.5 py-1 text-[10px] font-bold ${
-                        statusStyles[status] ||
-                        "bg-stone-100 text-slate-500 border-stone-200"
-                      }`}
-                    >
-                      {status}
-                    </span>
-                  </div>
-
-                  {/* Main Job Overview */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                    <span className="flex items-center gap-1">
-                      <BriefcaseBusiness
-                        size={12}
-                        className="text-slate-400"
-                      />
-                      {job.jobType || "Not specified"}
-                    </span>
-
-                    <span className="flex items-center gap-1">
-                      <GraduationCap
-                        size={12}
-                        className="text-brand-500"
-                      />
-                      {job.qualification || "Not specified"}
-                    </span>
-                  </div>
-
-                  {/* Required Skills */}
-                  <div className="space-y-1.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Skills
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {skills.length > 0 ? (
-                        skills.slice(0, 3).map((skill) => (
-                          <span
-                            key={skill}
-                            className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold text-brand-700"
-                          >
-                            {skill}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-[11px] text-slate-400">
-                          No skills specified
-                        </span>
-                      )}
-
-                      {skills.length > 3 && (
-                        <span className="text-[10px] font-bold text-slate-400">
-                          +{skills.length - 3} more
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-bold ${
-                      statusStyles[status] ||
-                      "bg-stone-100 text-slate-500 border-stone-200"
-                    }`}
-                  >
-                    {status === "Active" ? (
-                      <Clock size={12} />
-                    ) : (
-                      <XCircle size={12} />
-                    )}
-                    {status}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedJob(job);
-                    }}
-                    className="flex shrink-0 items-center space-x-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
-                  >
-                    <Eye size={12} />
-                    <span>View More</span>
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+          {filteredJobs.map((job) => (
+            <JobCard
+              key={job._id}
+              job={job}
+              company={{
+                name: job.companyName,
+                logoUrl: job.companyLogo,
+              }}
+              variant="employer"
+              status={getJobStatus(job.status)}
+              skills={Array.isArray(job.skills) ? job.skills : []}
+              onView={(selectedJob) => {
+                setSelectedJob(selectedJob);
+                setActionError("");
+              }}
+            />
+          ))}
         </div>
       )}
 
@@ -484,6 +431,23 @@ export default function MyPostedJobs({ onDelete, onClose }) {
                     </div>
 
                     <div className="flex justify-between gap-3">
+  <span className={detailLabel}>Salary:</span>
+  <span className={`${detailValue} text-right`}>
+    {selectedJob.salary
+      ? typeof selectedJob.salary === "object"
+        ? selectedJob.salary.min || selectedJob.salary.max
+          ? `${selectedJob.salary.min || ""}${
+              selectedJob.salary.min && selectedJob.salary.max
+                ? " - "
+                : ""
+            }${selectedJob.salary.max || ""}`
+          : "Not specified"
+        : selectedJob.salary
+      : "Not specified"}
+  </span>
+</div>
+
+                    <div className="flex justify-between gap-3">
                       <span className={detailLabel}>Deadline:</span>
                       <span className={detailValue}>
                         {formatDate(selectedJob.deadline)}
@@ -549,34 +513,52 @@ export default function MyPostedJobs({ onDelete, onClose }) {
                 </div>
               </div>
 
+              {/* Action Error */}
+              {actionError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+                  {actionError}
+                </div>
+              )}
+
               {/* Popup Footer */}
               <div className="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-3">
+                {/* Edit Button */}
+                <button
+                  type="button"
+                  onClick={handleEditJob}
+                  className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+                >
+                  <Pencil size={13} />
+                  Edit
+                </button>
+
+                {/* Close Job Button */}
+                {selectedStatus === "Active" && (
+                  <button
+                    type="button"
+                    onClick={handleCloseJob}
+                    disabled={isClosing}
+                    className="flex items-center gap-2 rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isClosing ? (
+                      <LoaderCircle
+                        size={13}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <XCircle size={13} />
+                    )}
+                    {isClosing ? "Closing..." : "Close Job"}
+                  </button>
+                )}
+
+                {/* Cancel Button */}
                 <button
                   type="button"
                   onClick={closePopup}
                   className="rounded-xl bg-stone-100 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-200"
                 >
                   Cancel
-                </button>
-
-                {selectedStatus === "Active" && (
-                  <button
-                    type="button"
-                    onClick={handleCloseJob}
-                    className="flex items-center gap-2 rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-50"
-                  >
-                    <XCircle size={13} />
-                    Close Job
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
-                >
-                  <Trash2 size={13} />
-                  Delete
                 </button>
               </div>
             </div>

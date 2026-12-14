@@ -4,6 +4,8 @@ import {
   createJob,
   getMyJobs,
   getOpenJobs,
+  closeJob,
+  updateJob,
 } from "../controllers/jobController.js";
 
 import {
@@ -13,13 +15,19 @@ import {
 
 const router = Router();
 
-// Publish job (authenticated employers only)
+// Publish job
 router.post("/", protect, employerOnly, createJob);
 
-// Get jobs posted by logged-in employer
+// Get logged-in employer's jobs
 router.get("/my-jobs", protect, employerOnly, getMyJobs);
 
+// Manually close a job
+router.patch("/:id/close", protect, employerOnly, closeJob);
+
+// Edit an existing job
+router.put("/:id", protect, employerOnly, updateJob);
+
 // Get open jobs
-router.get("/", protect, getOpenJobs);
+router.get("/", getOpenJobs);
 
 export default router;

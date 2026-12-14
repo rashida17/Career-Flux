@@ -24,11 +24,42 @@ const inputBase =
 const inputOk = "border-stone-200 focus:border-brand-400";
 const inputError = "border-brand-300 bg-white focus:border-brand-400";
 
-export default function PostJob({ onPostJob }) {
+export default function PostJob({
+  onPostJob,
+  isEditMode = false,
+  job = null,
+  onUpdateJob,
+}) {
   const [skillInput, setSkillInput] = useState("");
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const formatDateForInput = (date) => {
+    if (!date) return "";
+
+    const parsedDate = new Date(date);
+
+    if (Number.isNaN(parsedDate.getTime())) return "";
+
+    return parsedDate.toISOString().slice(0, 10);
+  };
+
+  const initialValues = isEditMode
+    ? {
+        jobTitle: job?.jobTitle || job?.title || "",
+        jobType: job?.jobType || "",
+        workMode: job?.workMode || "",
+        location: job?.location || "",
+        vacancies: job?.vacancies ?? "",
+        experience: job?.experience || "",
+        qualification: job?.qualification || "",
+        salary: job?.salary || "",
+        deadline: formatDateForInput(job?.deadline),
+        skills: Array.isArray(job?.skills) ? job.skills : [],
+        description: job?.description || "",
+      }
+    : { skills: [] };
 
   const fields = [
     {
@@ -114,8 +145,6 @@ export default function PostJob({ onPostJob }) {
       placeholder: "e.g. 50,000 - 80,000 PKR",
       optional: true,
     },
-
-    // Application Deadline
     {
       name: "deadline",
       label: "Application Deadline",
@@ -143,8 +172,6 @@ export default function PostJob({ onPostJob }) {
         </FieldShell>
       ),
     },
-
-    // Required Skills
     {
       name: "skills",
       label: "Required Skills",
@@ -239,7 +266,6 @@ export default function PostJob({ onPostJob }) {
         );
       },
     },
-
     {
       name: "description",
       label: "Job Description",
@@ -252,7 +278,6 @@ export default function PostJob({ onPostJob }) {
     },
   ];
 
-  // Submit job to backend
   const handleSubmit = async (values) => {
     if (isSubmitting) return;
 
@@ -268,31 +293,50 @@ export default function PostJob({ onPostJob }) {
       return;
     }
 
+    if (isEditMode && !job?._id) {
+      setError("Unable to identify the job you want to update.");
+      return;
+    }
+
     try {
       setIsSubmitting(true);
 
-      const response = await fetch("http://localhost:5000/api/jobs", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const response = await fetch(
+        isEditMode
+          ? `http://localhost:5000/api/jobs/${job._id}`
+          : "http://localhost:5000/api/jobs",
+        {
+          method: isEditMode ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(values),
         },
-        body: JSON.stringify(values),
-      });
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to publish job.");
+        throw new Error(
+          data.message ||
+            (isEditMode ? "Failed to update job." : "Failed to publish job."),
+        );
       }
 
-      setSuccess(data.message || "Job published successfully!");
-
-      console.log("Saved Job:", data.job);
-
-      onPostJob?.(data.job);
+      if (isEditMode) {
+        setSuccess(data.message || "Job updated successfully!");
+        onUpdateJob?.(data.job);
+      } else {
+        setSuccess(data.message || "Job published successfully!");
+        onPostJob?.(data.job);
+      }
     } catch (err) {
-      console.error("Job Publishing Error:", err);
+      console.error(
+        isEditMode ? "Job Update Error:" : "Job Publishing Error:",
+        err,
+      );
+
       setError(err.message || "Something went wrong.");
     } finally {
       setIsSubmitting(false);
@@ -314,12 +358,17 @@ export default function PostJob({ onPostJob }) {
       )}
 
       <ConfigForm
-        title="Job Details"
-        description="Fill in the information below to publish a new job opportunity."
-        submitLabel="Publish Job"
+        key={isEditMode ? job?._id : "new-job"}
+        title={isEditMode ? "Edit Job Details" : "Job Details"}
+        description={
+          isEditMode
+            ? "Update the information below for your published job."
+            : "Fill in the information below to publish a new job opportunity."
+        }
+        submitLabel={isEditMode ? "Save Changes" : "Publish Job"}
         submitPlacement="header"
         fields={fields}
-        initialValues={{ skills: [] }}
+        initialValues={initialValues}
         onSubmit={handleSubmit}
         columns={2}
       />

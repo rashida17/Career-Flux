@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
 import DashboardOverview from "../components/DashboardOverview";
@@ -12,13 +13,16 @@ import MyPostedJobs from "./MyPostedJobs";
 import AllApplications from "./AllApplications";
 import SearchCandidates from "./SearchCandidate";
 import LiveCount from "../components/LiveCount";
+
 import {
   getCompanyProfile,
   saveCompanyProfile,
   getEmployerProfile,
   saveEmployerProfile,
 } from "../api/profile";
+
 import { getMyVerification, submitVerification } from "../api/verification";
+
 import {
   ArrowRight,
   ArrowUpRight,
@@ -48,11 +52,18 @@ import {
 
 import { Line } from "react-chartjs-2";
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Filler,
+  Tooltip
+);
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-// SIDEBAR ITEMs
+// SIDEBAR ITEMS
 const navigationItems = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Employer Profile", icon: UserRound },
@@ -64,12 +75,33 @@ const navigationItems = [
   { label: "Search Candidates", icon: Search },
   { label: "Reports & Complaints", icon: FileCheck2 },
 ];
-// STATISTIC CARDS DATA (rendered by the shared DashboardOverview)
+
+// STATISTIC CARDS DATA
 const employerStats = [
-  { title: "Total Open Jobs", value: "5", note: "2 new this week", icon: BriefcaseBusiness },
-  { title: "Total Applications", value: "124", note: "+18% vs last month", icon: Users },
-  { title: "Total Candidate Invites", value: "18", note: "12 accepted", icon: Send },
-  { title: "Total Posted Jobs", value: "12", note: "5 active · 7 closed", icon: FolderOpen },
+  {
+    title: "Total Open Jobs",
+    value: "5",
+    note: "2 new this week",
+    icon: BriefcaseBusiness,
+  },
+  {
+    title: "Total Applications",
+    value: "124",
+    note: "+18% vs last month",
+    icon: Users,
+  },
+  {
+    title: "Total Candidate Invites",
+    value: "18",
+    note: "12 accepted",
+    icon: Send,
+  },
+  {
+    title: "Total Posted Jobs",
+    value: "12",
+    note: "5 active · 7 closed",
+    icon: FolderOpen,
+  },
 ];
 
 // SECTION HEADING
@@ -78,17 +110,22 @@ function SectionHeading({ title, subtitle, children }) {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        {subtitle && (
+          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+        )}
       </div>
       {children}
     </div>
   );
 }
-// STEP ITEM FOR INFORMATION CARDS
+
+// STEP ITEM
 function Step({ number, title, description, last = false }) {
   return (
     <div className="relative flex gap-3">
-      {!last && <div className="absolute bottom-0 left-[15px] top-9 w-px bg-stone-200" />}
+      {!last && (
+        <div className="absolute bottom-0 left-[15px] top-9 w-px bg-stone-200" />
+      )}
 
       <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-200 bg-brand-50 text-xs font-bold text-brand-600">
         {number}
@@ -96,11 +133,14 @@ function Step({ number, title, description, last = false }) {
 
       <div className="min-w-0 pb-5">
         <h3 className="text-sm font-bold text-slate-800">{title}</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-500">{description}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">
+          {description}
+        </p>
       </div>
     </div>
   );
 }
+
 // APPLICATIONS LINE CHART
 function ApplicationsChart() {
   const chartData = {
@@ -155,19 +195,39 @@ function ApplicationsChart() {
   );
 }
 
+// HIRING FUNNEL
 function HiringFunnelCard() {
   const stages = [
-    { label: "Applied", count: 124, percentage: 100, barColor: "bg-brand-500" },
-    { label: "Shortlisted", count: 42, percentage: 34, barColor: "bg-[#D66C58]" },
-    { label: "Hired", count: 6, percentage: 5, barColor: "bg-emerald-500" },
+    {
+      label: "Applied",
+      count: 124,
+      percentage: 100,
+      barColor: "bg-brand-500",
+    },
+    {
+      label: "Shortlisted",
+      count: 42,
+      percentage: 34,
+      barColor: "bg-[#D66C58]",
+    },
+    {
+      label: "Hired",
+      count: 6,
+      percentage: 5,
+      barColor: "bg-emerald-500",
+    },
   ];
 
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-6">
       <div className="mb-7 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-slate-900">Hiring Funnel Breakdown</h3>
-          <p className="mt-2 text-sm text-slate-500">Conversion stages across open positions</p>
+          <h3 className="text-lg font-bold text-slate-900">
+            Hiring Funnel Breakdown
+          </h3>
+          <p className="mt-2 text-sm text-slate-500">
+            Conversion stages across open positions
+          </p>
         </div>
 
         <span className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm font-medium text-slate-700">
@@ -179,16 +239,23 @@ function HiringFunnelCard() {
         {stages.map((stage) => (
           <div key={stage.label}>
             <div className="mb-1.5 flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-slate-700">{stage.label}</span>
+              <span className="text-sm font-semibold text-slate-700">
+                {stage.label}
+              </span>
 
               <span className="text-sm font-bold tabular-nums text-slate-900">
                 {stage.count}
-                {stage.label !== "Applied" && <span className="ml-1">({stage.percentage}%)</span>}
+                {stage.label !== "Applied" && (
+                  <span className="ml-1">({stage.percentage}%)</span>
+                )}
               </span>
             </div>
 
             <div className="h-4 overflow-hidden rounded-full bg-stone-100">
-              <div className={`h-full rounded-full ${stage.barColor}`} style={{ width: `${stage.percentage}%` }} />
+              <div
+                className={`h-full rounded-full ${stage.barColor}`}
+                style={{ width: `${stage.percentage}%` }}
+              />
             </div>
           </div>
         ))}
@@ -196,7 +263,8 @@ function HiringFunnelCard() {
     </div>
   );
 }
-// PLATFORM INFORMATION & CANDIDATE INVITATIONS Cards
+
+// CANDIDATE INVITATION GUIDE
 function CandidateInvitationGuide() {
   return (
     <section className="flex h-full flex-col rounded-2xl border border-stone-200 bg-white p-6">
@@ -206,7 +274,9 @@ function CandidateInvitationGuide() {
         </div>
 
         <div>
-          <h2 className="text-base font-bold text-slate-900">How candidate invitations work</h2>
+          <h2 className="text-base font-bold text-slate-900">
+            How candidate invitations work
+          </h2>
           <p className="mt-1 text-sm leading-5 text-slate-500">
             Connect with relevant candidates through CareerFlux.
           </p>
@@ -219,16 +289,19 @@ function CandidateInvitationGuide() {
           title="Search for candidates"
           description="Explore candidate profiles and review their listed skills and experience."
         />
+
         <Step
           number="2"
           title="Send an invitation"
           description="Notify a suitable candidate about an opportunity at your company."
         />
+
         <Step
           number="3"
           title="Candidate responds"
           description="The candidate can review the opportunity and choose whether to apply."
         />
+
         <Step
           number="4"
           title="Continue the hiring process"
@@ -246,7 +319,8 @@ function CandidateInvitationGuide() {
     </section>
   );
 }
-// PLATFORM INFORMATION CARD: VERIFICATION
+
+// VERIFICATION GUIDE
 function VerificationGuide() {
   return (
     <section className="flex h-full flex-col rounded-2xl border border-stone-200 bg-white p-6">
@@ -256,7 +330,9 @@ function VerificationGuide() {
         </div>
 
         <div>
-          <h2 className="text-base font-bold text-slate-900">How company verification works</h2>
+          <h2 className="text-base font-bold text-slate-900">
+            How company verification works
+          </h2>
           <p className="mt-1 text-sm leading-5 text-slate-500">
             Learn how employers can build trust with job seekers.
           </p>
@@ -269,16 +345,19 @@ function VerificationGuide() {
           title="Submit company details"
           description="Provide the requested company information and supporting documents, where applicable."
         />
+
         <Step
           number="2"
           title="Admin reviews the submission"
           description="The CareerFlux admin reviews the submitted details before making a decision."
         />
+
         <Step
           number="3"
           title="Receive a decision"
           description="Your verification request can be approved or rejected after review."
         />
+
         <Step
           number="4"
           title="Display your verified badge"
@@ -296,15 +375,20 @@ function VerificationGuide() {
     </section>
   );
 }
+
 // MAIN EMPLOYER DASHBOARD
 export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const [activeTab, setActiveTab] = useState(initialTab);
+
   const [postedJobs, setPostedJobs] = useState([]);
   const [applicants, setApplicants] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [notice, setNotice] = useState("");
 
-  // Saved profile data now comes from the backend (MongoDB)
+  // Selected job being edited
+  const [editingJob, setEditingJob] = useState(null);
+
+  // PROFILE STATES
   const [employerProfile, setEmployerProfile] = useState({});
   const [companyProfile, setCompanyProfile] = useState({});
   const [companyWebsite, setCompanyWebsite] = useState("");
@@ -312,42 +396,52 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
 
   const [employerProfileComplete, setEmployerProfileComplete] = useState(false);
   const [companyProfileComplete, setCompanyProfileComplete] = useState(false);
-  const [verificationStatus, setVerificationStatus] = useState("none"); // "none" | "pending" | "verified" | "rejected"
+  const [verificationStatus, setVerificationStatus] = useState("none");
   const [verificationReason, setVerificationReason] = useState("");
+
   const completedProfileSections = [
     employerProfileComplete,
     companyProfileComplete,
     verificationStatus === "pending" || verificationStatus === "verified",
   ];
 
-  // Load the saved employer + company profile once
+  // LOAD EMPLOYER AND COMPANY PROFILES
   useEffect(() => {
     let alive = true;
-    Promise.all([getEmployerProfile(), getCompanyProfile(), getMyVerification().catch(() => null)])
+
+    Promise.all([
+      getEmployerProfile(),
+      getCompanyProfile(),
+      getMyVerification().catch(() => null),
+    ])
       .then(([emp, comp, ver]) => {
         if (!alive) return;
+
         if (emp) {
           setEmployerProfile(emp);
           setEmployerProfileComplete(true);
         }
+
         if (comp) {
           setCompanyProfile(comp);
           setCompanyWebsite(comp.website || "");
           setCompanyProfileComplete(true);
         }
+
         if (ver) {
-          setVerificationStatus(ver.status); // "none" | "pending" | "verified" | "rejected"
+          setVerificationStatus(ver.status);
           setVerificationReason(ver.rejectionReason || "");
         }
       })
       .catch((err) => setNotice(err.message))
       .finally(() => alive && setProfilesLoaded(true));
+
     return () => {
       alive = false;
     };
   }, []);
 
-  // Load real applications received on this employer's posted jobs
+  // LOAD EMPLOYER APPLICATIONS
   useEffect(() => {
     let alive = true;
 
@@ -356,6 +450,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         setApplicationsLoading(true);
 
         const token = localStorage.getItem("careerFluxToken");
+
         if (!token) {
           throw new Error("Your session has expired. Please sign in again.");
         }
@@ -378,6 +473,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         }
       } catch (error) {
         console.error("Fetch Applications Error:", error);
+
         if (alive) {
           setNotice(error.message || "Unable to load applications.");
         }
@@ -395,13 +491,16 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     };
   }, []);
 
+  // AUTO DISMISS NOTICE
   useEffect(() => {
     if (!notice) return undefined;
 
     const timer = setTimeout(() => setNotice(""), 2800);
+
     return () => clearTimeout(timer);
   }, [notice]);
 
+  // CREATE NEW JOB
   const handlePostJob = (jobDetails) => {
     const newJob = {
       ...jobDetails,
@@ -411,14 +510,59 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     };
 
     setPostedJobs((current) => [newJob, ...current]);
+
     setNotice("Your job has been posted successfully.");
     setActiveTab("My Posted Jobs");
   };
 
-  // Update application status in MongoDB before updating the UI
+  // NAVIGATE TO EDIT SELECTED JOB
+  const handleEditJob = (job) => {
+    if (!job?._id) {
+      setNotice("Unable to edit this job. Job ID is missing.");
+      return;
+    }
+
+    setEditingJob(job);
+    setActiveTab("Post a Job");
+  };
+
+  // UPDATE EXISTING JOB
+  const handleUpdateJob = (updatedJob) => {
+    if (!updatedJob?._id) {
+      setNotice("Job update response is invalid.");
+      return;
+    }
+
+    setPostedJobs((current) =>
+      current.map((job) =>
+        String(job._id) === String(updatedJob._id)
+          ? { ...job, ...updatedJob }
+          : job
+      )
+    );
+
+    setEditingJob(null);
+    setNotice("Job details updated successfully.");
+
+    // Redirect employer to My Posted Jobs after successful update
+    setActiveTab("My Posted Jobs");
+  };
+
+  // SIDEBAR NAVIGATION
+  const handleNavigate = (tab) => {
+    // If employer opens Post a Job manually, show an empty form
+    if (tab === "Post a Job") {
+      setEditingJob(null);
+    }
+
+    setActiveTab(tab);
+  };
+
+  // UPDATE APPLICATION STATUS
   const handleApplicantStatusChange = async (selectedApplicant, newStatus) => {
     try {
       const token = localStorage.getItem("careerFluxToken");
+
       if (!token) {
         throw new Error("Your session has expired. Please sign in again.");
       }
@@ -450,14 +594,18 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       );
 
       setNotice(data.message || "Application status updated successfully.");
+
       return true;
     } catch (error) {
       console.error("Update Application Error:", error);
+
       setNotice(error.message || "Unable to update application status.");
+
       return false;
     }
   };
 
+  // SAVE EMPLOYER PROFILE
   const handleProfileSave = async (values) => {
     try {
       setEmployerProfile(await saveEmployerProfile(values));
@@ -467,23 +615,30 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     }
   };
 
+  // SAVE COMPANY PROFILE
   const handleCompanySave = async (values) => {
     try {
       const saved = await saveCompanyProfile(values);
+
       setCompanyProfile(saved);
       setCompanyWebsite(saved.website || "");
+
       setNotice("Your company profile was saved successfully.");
     } catch (err) {
       setNotice(err.message);
     }
   };
 
+  // SUBMIT VERIFICATION
   const handleVerificationSubmit = async ({ website, document }) => {
     try {
       await submitVerification({ website, document });
+
       setVerificationStatus("pending");
       setVerificationReason("");
+
       setNotice("Verification request submitted. We will review it shortly.");
+
       return true;
     } catch (err) {
       setNotice(err.message);
@@ -497,17 +652,21 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     <DashboardLayout
       navigationItems={navigationItems}
       activeTab={activeTab}
-      onNavigate={setActiveTab}
+      onNavigate={handleNavigate}
       workspaceLabel="Employer Workspace"
       menuTitle="Employer Menu"
-      welcomeTitle={activeTab === "Dashboard" ? `Welcome Back, ${firstName}` : undefined}
+      welcomeTitle={
+        activeTab === "Dashboard"
+          ? `Welcome Back, ${firstName}`
+          : undefined
+      }
       welcomeSubtitle={
         activeTab === "Dashboard"
           ? "Manage jobs, applications, and candidate suggestions in one place."
           : undefined
       }
     >
-      {/* Action feedback */}
+      {/* ACTION FEEDBACK */}
       {notice && (
         <div
           role="status"
@@ -518,10 +677,15 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         </div>
       )}
 
-      {(activeTab === "Employer Profile" || activeTab === "Company Profile") && !profilesLoaded && (
-        <p className="py-16 text-center text-sm text-slate-500">Loading your profile...</p>
-      )}
+      {(activeTab === "Employer Profile" ||
+        activeTab === "Company Profile") &&
+        !profilesLoaded && (
+          <p className="py-16 text-center text-sm text-slate-500">
+            Loading your profile...
+          </p>
+        )}
 
+      {/* EMPLOYER PROFILE */}
       {activeTab === "Employer Profile" && profilesLoaded && (
         <EmployerProfileForm
           initialValues={employerProfile}
@@ -531,6 +695,8 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
           onCompletionChange={setEmployerProfileComplete}
         />
       )}
+
+      {/* COMPANY PROFILE */}
       {activeTab === "Company Profile" && profilesLoaded && (
         <CompanyProfileForm
           initialValues={companyProfile}
@@ -542,7 +708,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         />
       )}
 
-      {/* Same page candidates see: loads the saved company from MongoDB by id */}
+      {/* COMPANY PUBLIC PROFILE */}
       {activeTab === "Company Public Profile" && (
         <div className="space-y-4">
           <button
@@ -552,14 +718,18 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
           >
             Back to Company Profile
           </button>
+
           {companyProfile.id ? (
             <CompanyProfile companyId={companyProfile.id} />
           ) : (
-            <p className="py-16 text-center text-sm text-slate-500">Save your company profile first.</p>
+            <p className="py-16 text-center text-sm text-slate-500">
+              Save your company profile first.
+            </p>
           )}
         </div>
       )}
 
+      {/* VERIFICATION */}
       {activeTab === "Verification" && (
         <CompanyVerificationForm
           initialWebsite={companyWebsite}
@@ -570,23 +740,43 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
           onBack={() => setActiveTab("Company Profile")}
         />
       )}
-      {activeTab === "Post a Job" && <PostJob onPostJob={handlePostJob} />}
 
-      {activeTab === "Reports & Complaints" && <ReportsComplaints />}
+      {/* POST JOB / EDIT JOB */}
+      {activeTab === "Post a Job" && (
+        <PostJob
+          key={editingJob?._id || "new-job"}
+          job={editingJob}
+          isEditMode={Boolean(editingJob)}
+          onPostJob={handlePostJob}
+          onUpdateJob={handleUpdateJob}
+        />
+      )}
 
+      {/* REPORTS AND COMPLAINTS */}
+      {activeTab === "Reports & Complaints" && (
+        <ReportsComplaints />
+      )}
+
+      {/* MY POSTED JOBS */}
       {activeTab === "My Posted Jobs" && (
         <MyPostedJobs
-          jobs={postedJobs}
-          onDelete={(jobId) => setPostedJobs((current) => current.filter((job) => job.id !== jobId))}
+          onEdit={handleEditJob}
           onClose={(jobId) =>
             setPostedJobs((current) =>
-              current.map((job) => (job.id === jobId ? { ...job, status: "Closed" } : job))
+              current.map((job) =>
+                String(job._id) === String(jobId) ||
+                String(job.id) === String(jobId)
+                  ? { ...job, status: "Closed" }
+                  : job
+              )
             )
           }
         />
       )}
-      {activeTab === "All Applications" && (
-        applicationsLoading ? (
+
+      {/* ALL APPLICATIONS */}
+      {activeTab === "All Applications" &&
+        (applicationsLoading ? (
           <p className="py-16 text-center text-sm text-slate-500">
             Loading applications...
           </p>
@@ -595,20 +785,21 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
             applicants={applicants}
             onStatusChange={handleApplicantStatusChange}
           />
-        )
-      )}
+        ))}
+
+      {/* SEARCH CANDIDATES */}
       {activeTab === "Search Candidates" && (
         <SearchCandidates
           onNotify={setNotice}
           onViewProfile={(candidate) => {
-            // see the options below
+            // Existing profile-view handling
           }}
         />
       )}
 
+      {/* DASHBOARD */}
       {activeTab === "Dashboard" && (
         <>
-          {/* Banner card + statistics (shared component) */}
           <DashboardOverview
             banner={{
               icon: ShieldCheck,
@@ -622,10 +813,13 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
             stats={employerStats}
           />
 
-          {/* Applications chart and hiring funnel */}
+          {/* APPLICATIONS CHART AND HIRING FUNNEL */}
           <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-soft sm:p-6 xl:col-span-2">
-              <SectionHeading title="Applications received" subtitle="Last 7 days, across all posted jobs">
+              <SectionHeading
+                title="Applications received"
+                subtitle="Last 7 days, across all posted jobs"
+              >
                 <span className="flex items-center gap-1 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
                   <ArrowUpRight size={14} />
                   +18% vs last week
@@ -640,16 +834,19 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
             <HiringFunnelCard />
           </section>
 
-          {/* Platform guides: equal-sized cards with explanatory steps */}
+          {/* PLATFORM GUIDES */}
           <section className="grid grid-cols-1 items-stretch gap-6 xl:grid-cols-2">
             <CandidateInvitationGuide />
             <VerificationGuide />
           </section>
 
-          {/* Latest applications: no search bar */}
+          {/* LATEST APPLICATIONS */}
           <section className="space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-soft sm:p-6">
             <div className="flex flex-col justify-between gap-3 border-b border-stone-100 pb-4 sm:flex-row sm:items-center">
-              <SectionHeading title="Latest applications" subtitle="Review candidates who applied to your jobs" />
+              <SectionHeading
+                title="Latest applications"
+                subtitle="Review candidates who applied to your jobs"
+              />
 
               <div className="flex flex-wrap items-center gap-2">
                 <button

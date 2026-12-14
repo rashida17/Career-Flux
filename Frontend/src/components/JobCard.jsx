@@ -1,3 +1,4 @@
+
 import {
   ArrowRight,
   Banknote,
@@ -28,6 +29,8 @@ export default function JobCard({
   isSaved = false,
   onToggleSave,
   onView,
+  variant = "seeker",
+  status,
 }) {
   const companyInfo = company ?? {
     name: job.company,
@@ -48,9 +51,9 @@ export default function JobCard({
     ...(job.workMode ? [{ label: job.workMode, tone: "blue" }] : []),
   ];
   const salaryLabel =
-    job.salary && typeof job.salary === "object"
-      ? formatSalary(job.salary)
-      : job.salary;
+  job.salary && typeof job.salary === "object"
+    ? formatSalary(job.salary) || "Not specified"
+    : job.salary || "Not specified";
   const postedLabel =
     job.posted ??
     (job.postedDaysAgo != null ? formatPosted(job.postedDaysAgo) : "Recently");
@@ -105,29 +108,19 @@ export default function JobCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-        <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-semibold text-slate-500">
-          <MapPin size={12} className="shrink-0 text-brand-500" />
-          <span className="truncate">{job.location}</span>
-        </span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {onToggleSave && (
-            <button
-              type="button"
-              aria-label={isSaved ? "Remove saved job" : "Save job"}
-              aria-pressed={isSaved}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleSave(job.id);
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 transition hover:bg-brand-50 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
-            >
-              <Bookmark
-                size={15}
-                className={isSaved ? "fill-brand-500 text-brand-500" : ""}
-              />
-            </button>
-          )}
+      {/* Footer */}
+      {variant === "employer" ? (
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+          <span
+            className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[10px] font-bold ${
+              status === "Active"
+                ? "border-brand-200 bg-brand-100 text-brand-800"
+                : "border-stone-200 bg-stone-100 text-slate-500"
+            }`}
+          >
+            {status || "Closed"}
+          </span>
+
           <button
             type="button"
             onClick={(e) => {
@@ -136,11 +129,48 @@ export default function JobCard({
             }}
             className="inline-flex items-center gap-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
           >
-            <span>View</span>
+            <span>View More</span>
             <ArrowRight size={12} />
           </button>
         </div>
-      </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-[11px] font-semibold text-slate-500">
+            <MapPin size={12} className="shrink-0 text-brand-500" />
+            <span className="truncate">{job.location}</span>
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onToggleSave && (
+              <button
+                type="button"
+                aria-label={isSaved ? "Remove saved job" : "Save job"}
+                aria-pressed={isSaved}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleSave(job.id);
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 transition hover:bg-brand-50 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                <Bookmark
+                  size={15}
+                  className={isSaved ? "fill-brand-500 text-brand-500" : ""}
+                />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onView?.(job);
+              }}
+              className="inline-flex items-center gap-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
+            >
+              <span>View</span>
+              <ArrowRight size={12} />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

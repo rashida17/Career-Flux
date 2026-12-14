@@ -46,13 +46,8 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
     try {
       setUpdating(true);
 
-      const success = await onStatusChange(applicant, newStatus);
-
-      if (success) {
-        setToast(
-          `${applicantName}'s application status changed to ${newStatus}.`
-        );
-      }
+      await onStatusChange(applicant, newStatus);
+      
     } catch (error) {
       console.error("Application status update failed:", error);
     } finally {
