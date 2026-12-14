@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import JobSeekerProfile from "../models/JobSeekerProfile.js";
 import Invitation from "../models/Invitation.js";
 import Job from "../models/Job.js";
+import CompanyProfile from "../models/CompanyProfile.js";
 import sendEmail from "../utils/sendEmail.js";
 
 const escapeHtml = (s = "") =>
@@ -20,9 +21,10 @@ export const sendInvitation = async (req, res) => {
       return res.status(400).json({ message: "Deadline must be a future date." });
     }
 
-    const [candidate, job] = await Promise.all([
+    const [candidate, job, company] = await Promise.all([
       JobSeekerProfile.findOne({ _id: candidateId, "education.0": { $exists: true } }),
       Job.findOne({ _id: jobId, employer: req.user._id }), // must be the employer's own job
+      CompanyProfile.findOne({ user: req.user._id }),
     ]);
     if (!candidate) return res.status(404).json({ message: "Candidate not found." });
     if (!job) return res.status(404).json({ message: "Job not found." });
@@ -45,23 +47,26 @@ export const sendInvitation = async (req, res) => {
 
     const deadlineText = deadlineDate.toDateString();
 const appUrl = process.env.CLIENT_URL || "http://localhost:5173";
+const companyName = company?.companyName || req.user.name || "CareerFlux Employer";
+const jobUrl = `${appUrl}/jobseekerdashboard/jobs?job=${encodeURIComponent(job._id.toString())}`;
 const safeNote = escapeHtml(note).replace(/\n/g, "<br>");
 
 try {
   const info = await sendEmail({
     to: candidate.email,
-    subject: `${job.title} - invitation to apply on CareerFlux`,
+    subject: `${companyName} invited you to apply for ${job.title}`,
     text: `Hi ${candidate.full_name},
 
-A hiring team on CareerFlux has invited you to apply for the position of ${job.title}.
+A hiring team at ${companyName} has invited you to apply for the position of ${job.title}.
 
 ${note}
 
 Position: ${job.title}
+Company: ${companyName}
 Please respond by: ${deadlineText}
 
-Open your CareerFlux account to review it:
-${appUrl}
+Open the job details and apply:
+${jobUrl}
 
 You received this email because you have a job seeker profile on CareerFlux.
 If you are not interested, you can simply ignore this message.`,
@@ -69,15 +74,16 @@ If you are not interested, you can simply ignore this message.`,
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1e293b;line-height:1.6">
   <h2 style="margin:0 0 12px;color:#c2410c">CareerFlux</h2>
   <p>Hi ${escapeHtml(candidate.full_name)},</p>
-  <p>A hiring team on CareerFlux has invited you to apply for the position of
+  <p>A hiring team at <b>${escapeHtml(companyName)}</b> has invited you to apply for the position of
      <b>${escapeHtml(job.title)}</b>.</p>
   <p style="background:#f8fafc;border-left:3px solid #c2410c;padding:10px 14px;margin:16px 0">
     ${safeNote}
   </p>
-  <p><b>Position:</b> ${escapeHtml(job.title)}<br>
+  <p><b>Company:</b> ${escapeHtml(companyName)}<br>
+     <b>Position:</b> ${escapeHtml(job.title)}<br>
      <b>Please respond by:</b> ${escapeHtml(deadlineText)}</p>
   <p style="margin:24px 0">
-    <a href="${appUrl}"
+    <a href="${jobUrl}"
        style="background:#c2410c;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:bold">
       View invitation
     </a>

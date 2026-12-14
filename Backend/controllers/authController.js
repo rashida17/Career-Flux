@@ -11,7 +11,7 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const OTP_TTL_MIN = 10;
 const OTP_RESEND_SECONDS = 60;
-const OTP_MAX_ATTEMPTS = 5;
+const OTP_MAX_ATTEMPTS = 3;
 
 const ROLES = ["jobseeker", "employer"];
 

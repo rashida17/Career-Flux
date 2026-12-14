@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/DashboardLayout";
 import DashboardOverview from "../components/DashboardOverview";
 import ApplicantCard from "../components/ApplicantCard";
@@ -64,14 +65,24 @@ const navigationItems = [
   { label: "Search Candidates", icon: Search },
   { label: "Reports & Complaints", icon: FileCheck2 },
 ];
-// STATISTIC CARDS DATA (rendered by the shared DashboardOverview)
-const employerStats = [
-  { title: "Total Open Jobs", value: "5", note: "2 new this week", icon: BriefcaseBusiness },
-  { title: "Total Applications", value: "124", note: "+18% vs last month", icon: Users },
-  { title: "Total Candidate Invites", value: "18", note: "12 accepted", icon: Send },
-  { title: "Total Posted Jobs", value: "12", note: "5 active · 7 closed", icon: FolderOpen },
-];
 
+const employerRoutes = {
+  Dashboard: "/employerdashboard",
+  "Employer Profile": "/employerdashboard/employer-profile",
+  "Company Profile": "/employerdashboard/company-profile",
+  "Company Public Profile": "/employerdashboard/company-public-profile",
+  Verification: "/employerdashboard/verification",
+  "Post a Job": "/employerdashboard/post-job",
+  "My Posted Jobs": "/employerdashboard/my-posted-jobs",
+  "All Applications": "/employerdashboard/all-applications",
+  "Search Candidates": "/employerdashboard/search-candidates",
+  "Reports & Complaints": "/employerdashboard/reports-complaints",
+};
+
+const employerTabsByPath = Object.fromEntries(
+  Object.entries(employerRoutes).map(([tab, path]) => [path, tab])
+);
+// STATISTIC CARDS DATA (rendered by the shared DashboardOverview)
 // SECTION HEADING
 function SectionHeading({ title, subtitle, children }) {
   return (
@@ -102,13 +113,32 @@ function Step({ number, title, description, last = false }) {
   );
 }
 // APPLICATIONS LINE CHART
-function ApplicationsChart() {
+function ApplicationsChart({ applications = [] }) {
+  const dayLabels = [];
+  const dayCounts = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - offset);
+    const nextDate = new Date(date);
+    nextDate.setDate(nextDate.getDate() + 1);
+    dayLabels.push(date.toLocaleDateString("en-US", { weekday: "short" }));
+    dayCounts.push(
+      applications.filter((application) => {
+        const appliedAt = new Date(application.appliedAt || application.appliedOn);
+        return !Number.isNaN(appliedAt.getTime()) &&
+          appliedAt >= date &&
+          appliedAt < nextDate;
+      }).length
+    );
+  }
+
   const chartData = {
-    labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    labels: dayLabels,
     datasets: [
       {
         label: "Applications",
-        data: [11, 20, 16, 26, 23, 31, 22],
+        data: dayCounts,
         borderColor: "#c84b31",
         backgroundColor: "rgba(200, 75, 49, 0.12)",
         fill: true,
@@ -141,8 +171,8 @@ function ApplicationsChart() {
       },
       y: {
         beginAtZero: true,
-        max: 35,
-        ticks: { stepSize: 5, color: "#64748B" },
+        suggestedMax: Math.max(5, ...dayCounts),
+        ticks: { precision: 0, color: "#64748B" },
         grid: { color: "#F1F5F9" },
       },
     },
@@ -155,11 +185,20 @@ function ApplicationsChart() {
   );
 }
 
-function HiringFunnelCard() {
+function HiringFunnelCard({ applications = [] }) {
+  const appliedCount = applications.length;
+  const shortlistedCount = applications.filter((application) =>
+    ["Shortlisted", "Accepted", "Hired"].includes(application.status)
+  ).length;
+  const hiredCount = applications.filter((application) =>
+    ["Accepted", "Hired"].includes(application.status)
+  ).length;
+  const percentage = (count) =>
+    appliedCount === 0 ? 0 : Math.round((count / appliedCount) * 100);
   const stages = [
-    { label: "Applied", count: 124, percentage: 100, barColor: "bg-brand-500" },
-    { label: "Shortlisted", count: 42, percentage: 34, barColor: "bg-[#D66C58]" },
-    { label: "Hired", count: 6, percentage: 5, barColor: "bg-emerald-500" },
+    { label: "Applied", count: appliedCount, percentage: appliedCount ? 100 : 0, barColor: "bg-brand-500" },
+    { label: "Shortlisted", count: shortlistedCount, percentage: percentage(shortlistedCount), barColor: "bg-[#D66C58]" },
+    { label: "Hired", count: hiredCount, percentage: percentage(hiredCount), barColor: "bg-emerald-500" },
   ];
 
   return (
@@ -298,10 +337,12 @@ function VerificationGuide() {
 }
 // MAIN EMPLOYER DASHBOARD
 export default function EmployerDashboard({ initialTab = "Dashboard" }) {
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const location = useLocation();
+  const navigate = useNavigate();
   const [postedJobs, setPostedJobs] = useState([]);
   const [applicants, setApplicants] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
+  const [invitations, setInvitations] = useState([]);
   const [notice, setNotice] = useState("");
 
   // Saved profile data now comes from the backend (MongoDB)
@@ -319,6 +360,27 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     companyProfileComplete,
     verificationStatus === "pending" || verificationStatus === "verified",
   ];
+
+  const normalizedPath =
+    location.pathname.length > 1 && location.pathname.endsWith("/")
+      ? location.pathname.slice(0, -1)
+      : location.pathname;
+  const routeAliases = {
+    "/post-job": "Post a Job",
+    "/reports-complaints": "Reports & Complaints",
+  };
+  const activeTab =
+    employerTabsByPath[normalizedPath] ||
+    routeAliases[normalizedPath] ||
+    initialTab;
+
+  const handleNavigate = (tab) => {
+    if (!tab) return;
+    const destination = employerRoutes[tab];
+    if (destination) {
+      navigate(destination);
+    }
+  };
 
   // Load the saved employer + company profile once
   useEffect(() => {
@@ -396,6 +458,43 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    const token = localStorage.getItem("careerFluxToken");
+    if (!token) return () => {
+      alive = false;
+    };
+
+    Promise.all([
+      fetch(`${API}/api/jobs/my-jobs`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }).then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Unable to load posted jobs.");
+        return data.jobs || [];
+      }),
+      fetch(`${API}/api/employer/invitations`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }).then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Unable to load invitations.");
+        return data.invitations || [];
+      }),
+    ])
+      .then(([jobs, invitationRows]) => {
+        if (!alive) return;
+        setPostedJobs(jobs);
+        setInvitations(invitationRows);
+      })
+      .catch((error) => {
+        if (alive) setNotice(error.message);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!notice) return undefined;
 
     const timer = setTimeout(() => setNotice(""), 2800);
@@ -412,7 +511,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
 
     setPostedJobs((current) => [newJob, ...current]);
     setNotice("Your job has been posted successfully.");
-    setActiveTab("My Posted Jobs");
+    handleNavigate("My Posted Jobs");
   };
 
   // Update application status in MongoDB before updating the UI
@@ -491,16 +590,57 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     }
   };
 
-  const firstName = employerProfile.fullName?.split(" ")[0] || "there";
+  const employerName =
+    employerProfile.fullName ||
+    employerProfile.name ||
+    companyProfile.companyName ||
+    companyProfile.name ||
+    "Employer";
+  const openJobs = postedJobs.filter((job) =>
+    job.status ? ["open", "Active", "active"].includes(job.status) : true
+  ).length;
+  const activePostedJobs = postedJobs.filter((job) =>
+    ["open", "Active", "active"].includes(job.status)
+  ).length;
+  const closedPostedJobs = postedJobs.length - activePostedJobs;
+  const acceptedInvitations = invitations.filter((invitation) =>
+    ["accepted", "Accepted"].includes(invitation.status)
+  ).length;
+  const employerStats = [
+    {
+      title: "Total Open Jobs",
+      value: String(openJobs),
+      note: `${postedJobs.length} jobs posted in total`,
+      icon: BriefcaseBusiness,
+    },
+    {
+      title: "Total Applications",
+      value: String(applicants.length),
+      note: `${applicants.filter((applicant) => applicant.status === "New").length} new applications`,
+      icon: Users,
+    },
+    {
+      title: "Total Candidate Invites",
+      value: String(invitations.length),
+      note: `${acceptedInvitations} accepted`,
+      icon: Send,
+    },
+    {
+      title: "Total Posted Jobs",
+      value: String(postedJobs.length),
+      note: `${activePostedJobs} active · ${closedPostedJobs} closed`,
+      icon: FolderOpen,
+    },
+  ];
 
   return (
     <DashboardLayout
       navigationItems={navigationItems}
       activeTab={activeTab}
-      onNavigate={setActiveTab}
+      onNavigate={handleNavigate}
       workspaceLabel="Employer Workspace"
       menuTitle="Employer Menu"
-      welcomeTitle={activeTab === "Dashboard" ? `Welcome Back, ${firstName}` : undefined}
+      welcomeTitle={activeTab === "Dashboard" ? `Welcome Back, ${employerName}` : undefined}
       welcomeSubtitle={
         activeTab === "Dashboard"
           ? "Manage jobs, applications, and candidate suggestions in one place."
@@ -526,7 +666,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         <EmployerProfileForm
           initialValues={employerProfile}
           onSave={handleProfileSave}
-          onNext={() => setActiveTab("Company Profile")}
+          onNext={() => handleNavigate("Company Profile")}
           completedSections={completedProfileSections}
           onCompletionChange={setEmployerProfileComplete}
         />
@@ -535,8 +675,8 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         <CompanyProfileForm
           initialValues={companyProfile}
           onSave={handleCompanySave}
-          onNext={() => setActiveTab("Verification")}
-          onViewProfile={() => setActiveTab("Company Public Profile")}
+          onNext={() => handleNavigate("Verification")}
+          onViewProfile={() => handleNavigate("Company Public Profile")}
           completedSections={completedProfileSections}
           onCompletionChange={setCompanyProfileComplete}
         />
@@ -547,7 +687,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => setActiveTab("Company Profile")}
+            onClick={() => handleNavigate("Company Profile")}
             className="text-sm font-semibold text-brand-600 hover:text-brand-700"
           >
             Back to Company Profile
@@ -567,7 +707,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
           rejectionReason={verificationReason}
           completedSections={completedProfileSections}
           onSubmit={handleVerificationSubmit}
-          onBack={() => setActiveTab("Company Profile")}
+          onBack={() => handleNavigate("Company Profile")}
         />
       )}
       {activeTab === "Post a Job" && <PostJob onPostJob={handlePostJob} />}
@@ -617,7 +757,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
               description:
                 "Verification is optional. Approved employers can display a verified badge to help build trust with job seekers.",
               buttonLabel: "View Verification",
-              onButtonClick: () => setActiveTab("Verification"),
+              onButtonClick: () => handleNavigate("Verification"),
             }}
             stats={employerStats}
           />
@@ -633,11 +773,11 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
               </SectionHeading>
 
               <div className="mt-5">
-                <ApplicationsChart />
+                <ApplicationsChart applications={applicants} />
               </div>
             </div>
 
-            <HiringFunnelCard />
+            <HiringFunnelCard applications={applicants} />
           </section>
 
           {/* Platform guides: equal-sized cards with explanatory steps */}
@@ -654,7 +794,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveTab("All Applications")}
+                  onClick={() => handleNavigate("All Applications")}
                   className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-500 transition hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-500"
                 >
                   View All <ArrowRight size={16} />

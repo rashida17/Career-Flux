@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import {
   Search,
   X,
@@ -105,6 +105,13 @@ function normalizeJob(j) {
 
   verified: j.verified || false,
     employer_id: employerObj?._id || j.employer || j.employer_id,
+    companyId:
+      j.companyId ||
+      j.companyProfileId ||
+      j.company_profile_id ||
+      j.company?._id ||
+      j.company?.id ||
+      "",
     company:
       j.company ||
       employerObj?.companyName ||
@@ -504,6 +511,7 @@ export default function BrowseJobs({
 }) {
   const outlet = useOutletContext() || {};
   const onNavigate = propOnNavigate || outlet.onNavigate;
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [jobs, setJobs] = useState(null);
   const [loadState, setLoadState] = useState("loading");
@@ -525,7 +533,7 @@ export default function BrowseJobs({
   const [applicationsLoading, setApplicationsLoading] = useState(false);
 
   const [applyingId, setApplyingId] = useState(null);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(() => searchParams.get("job"));
   const [reportFor, setReportFor] = useState(null);
 
   const [aiState, setAiState] = useState({
@@ -1383,6 +1391,7 @@ export default function BrowseJobs({
                     company={{
                       name: job.company,
                       logoUrl: job.logoUrl,
+                      id: job.companyId,
                     }}
                     isSaved={false}
                     onView={() => setOpenId(job.id)}
@@ -1420,7 +1429,14 @@ export default function BrowseJobs({
         reason={open ? reasonFor(open.job.id, open.m) : ""}
         aiWritten={open ? Boolean(aiState.reasons[open.job.id]) : false}
         profileReady={profileReady}
-        onClose={() => setOpenId(null)}
+        onClose={() => {
+          setOpenId(null);
+          if (searchParams.has("job")) {
+            const nextParams = new URLSearchParams(searchParams);
+            nextParams.delete("job");
+            setSearchParams(nextParams, { replace: true });
+          }
+        }}
         onApply={apply}
         onReport={setReportFor}
         onNavigate={onNavigate}

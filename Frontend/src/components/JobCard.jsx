@@ -13,6 +13,7 @@ import {
   getStatusBadge,
   TYPE_LABELS,
 } from "../data/jobs";
+import { useNavigate } from "react-router-dom";
 
 const badgeStyles = {
   red: "border-brand-200 bg-brand-50 text-brand-700",
@@ -29,9 +30,24 @@ export default function JobCard({
   onToggleSave,
   onView,
 }) {
+  const navigate = useNavigate();
   const companyInfo = company ?? {
     name: job.company,
     logoUrl: job.logoUrl,
+  };
+  const companyId =
+    companyInfo.id ||
+    companyInfo._id ||
+    companyInfo.companyId ||
+    job.companyId ||
+    job.company_id ||
+    job.companyProfileId ||
+    job.employer_id;
+  const openCompanyProfile = (event) => {
+    event?.stopPropagation();
+    if (companyId) {
+      navigate(`/company/${encodeURIComponent(companyId)}`);
+    }
   };
   const badges = job.badges ?? [
     ...(getStatusBadge(job)
@@ -59,18 +75,31 @@ export default function JobCard({
     <div className="group flex h-full min-h-[244px] w-full min-w-0 cursor-pointer flex-col justify-between gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-500/40 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-100">
       <div className="space-y-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <CompanyLogo
-            logoUrl={companyInfo.logoUrl}
-            name={companyInfo.name}
-            className="h-11 w-11 shrink-0 rounded-xl border border-brand-100"
-          />
+          <button
+            type="button"
+            onClick={openCompanyProfile}
+            disabled={!companyId}
+            aria-label={`View ${companyInfo.name} company profile`}
+            className="shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-default"
+          >
+            <CompanyLogo
+              logoUrl={companyInfo.logoUrl}
+              name={companyInfo.name}
+              className="h-11 w-11 shrink-0 rounded-xl border border-brand-100"
+            />
+          </button>
           <div className="min-w-0 space-y-0.5">
             <h4 className="truncate text-sm font-bold text-slate-900 transition group-hover:text-brand-500">
               {job.title}
             </h4>
-            <p className="truncate text-xs text-slate-400">
+            <button
+              type="button"
+              onClick={openCompanyProfile}
+              disabled={!companyId}
+              className="block max-w-full truncate text-left text-xs text-slate-400 transition hover:text-brand-600 hover:underline disabled:cursor-default disabled:no-underline"
+            >
               {companyInfo.name}
-            </p>
+            </button>
           </div>
         </div>
 

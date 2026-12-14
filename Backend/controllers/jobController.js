@@ -133,6 +133,7 @@ export async function getOpenJobs(req, res) {
         companyName:
           company?.companyName || job.employer?.name || "",
         companyLogo: company?.logo || "",
+        companyId: company?._id?.toString() || "",
       };
     });
 
