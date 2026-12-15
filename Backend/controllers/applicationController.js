@@ -126,17 +126,39 @@ export async function applyToJob(req, res) {
 
     const job = await Job.findById(jobId);
 
-    if (!job || job.status !== "open") {
+    if (!job) {
       return res.status(404).json({
         success: false,
         message: "This job is no longer available.",
       });
     }
 
-    if (job.deadline && new Date(job.deadline) < new Date()) {
+    // Check deadline using Pakistan's calendar date.
+    const deadlineDate = new Date(job.deadline)
+      .toISOString()
+      .slice(0, 10);
+
+    const todayInPakistan = new Date()
+      .toLocaleDateString("en-CA", {
+        timeZone: "Asia/Karachi",
+      });
+
+    if (todayInPakistan > deadlineDate) {
+      await Job.updateOne(
+        { _id: job._id, status: "open" },
+        { $set: { status: "closed" } }
+      );
+
       return res.status(400).json({
         success: false,
-        message: "The application deadline has passed.",
+        message: "The application deadline has passed. This job is closed.",
+      });
+    }
+
+    if (job.status !== "open") {
+      return res.status(404).json({
+        success: false,
+        message: "This job is no longer available.",
       });
     }
 
