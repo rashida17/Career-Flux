@@ -25,6 +25,7 @@ import {
 import { getMyVerification, submitVerification } from "../api/verification";
 
 import {
+    ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
@@ -93,35 +94,6 @@ const employerRoutes = {
 const employerTabsByPath = Object.fromEntries(
   Object.entries(employerRoutes).map(([tab, path]) => [path, tab])
 );
-// STATISTIC CARDS DATA (rendered by the shared DashboardOverview)
-
-// STATISTIC CARDS DATA
-const employerStats = [
-  {
-    title: "Total Open Jobs",
-    value: "5",
-    note: "2 new this week",
-    icon: BriefcaseBusiness,
-  },
-  {
-    title: "Total Applications",
-    value: "124",
-    note: "+18% vs last month",
-    icon: Users,
-  },
-  {
-    title: "Total Candidate Invites",
-    value: "18",
-    note: "12 accepted",
-    icon: Send,
-  },
-  {
-    title: "Total Posted Jobs",
-    value: "12",
-    note: "5 active · 7 closed",
-    icon: FolderOpen,
-  },
-];
 
 // SECTION HEADING
 function SectionHeading({ title, subtitle, children }) {
@@ -243,32 +215,11 @@ function HiringFunnelCard({ applications = [] }) {
   ).length;
   const percentage = (count) =>
     appliedCount === 0 ? 0 : Math.round((count / appliedCount) * 100);
-// HIRING FUNNEL
-function HiringFunnelCard() {
-  const stages = [
+const stages = [
     { label: "Applied", count: appliedCount, percentage: appliedCount ? 100 : 0, barColor: "bg-brand-500" },
     { label: "Shortlisted", count: shortlistedCount, percentage: percentage(shortlistedCount), barColor: "bg-[#D66C58]" },
     { label: "Hired", count: hiredCount, percentage: percentage(hiredCount), barColor: "bg-emerald-500" },
-    {
-      label: "Applied",
-      count: 124,
-      percentage: 100,
-      barColor: "bg-brand-500",
-    },
-    {
-      label: "Shortlisted",
-      count: 42,
-      percentage: 34,
-      barColor: "bg-[#D66C58]",
-    },
-    {
-      label: "Hired",
-      count: 6,
-      percentage: 5,
-      barColor: "bg-emerald-500",
-    },
   ];
-
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-6">
       <div className="mb-7 flex flex-wrap items-start justify-between gap-3">
@@ -427,12 +378,31 @@ function VerificationGuide() {
   );
 }
 
+// WEEKLY CHANGE HELPER
+function getWeeklyChange(applications) {
+  const now = Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const inRange = (app, from, to) => {
+    const t = new Date(app.appliedAt || app.appliedOn).getTime();
+    return !Number.isNaN(t) && t >= from && t < to;
+  };
+  const thisWeek = applications.filter((a) => inRange(a, now - 7 * day, now)).length;
+  const lastWeek = applications.filter((a) => inRange(a, now - 14 * day, now - 7 * day)).length;
+
+  if (lastWeek === 0) {
+    return { label: thisWeek > 0 ? "New this week" : "No change", positive: thisWeek > 0 };
+  }
+  const pct = Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
+  return {
+    label: `${pct >= 0 ? "+" : ""}${pct}% vs last week`,
+    positive: pct >= 0,
+  };
+}
+
 // MAIN EMPLOYER DASHBOARD
 export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState(initialTab);
-
   const [postedJobs, setPostedJobs] = useState([]);
   const [applicants, setApplicants] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
@@ -474,6 +444,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
 
   const handleNavigate = (tab) => {
     if (!tab) return;
+    if (tab === "Post a Job") setEditingJob(null); // sidebar click = empty form
     const destination = employerRoutes[tab];
     if (destination) {
       navigate(destination);
@@ -635,7 +606,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     }
 
     setEditingJob(job);
-    setActiveTab("Post a Job");
+    navigate(employerRoutes["Post a Job"]);
   };
 
   // UPDATE EXISTING JOB
@@ -657,18 +628,10 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     setNotice("Job details updated successfully.");
 
     // Redirect employer to My Posted Jobs after successful update
-    setActiveTab("My Posted Jobs");
+   handleNavigate("My Posted Jobs");
   };
 
-  // SIDEBAR NAVIGATION
-  const handleNavigate = (tab) => {
-    // If employer opens Post a Job manually, show an empty form
-    if (tab === "Post a Job") {
-      setEditingJob(null);
-    }
-
-    setActiveTab(tab);
-  };
+  
 
   // UPDATE APPLICATION STATUS
   const handleApplicantStatusChange = async (selectedApplicant, newStatus) => {
@@ -800,21 +763,22 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       icon: FolderOpen,
     },
   ];
+const verificationBadge =
+    {
+      none: "Not submitted",
+      pending: "In review",
+      verified: "Verified",
+      rejected: "Rejected",
+    }[verificationStatus] || "Not submitted";
 
   return (
     <DashboardLayout
       navigationItems={navigationItems}
       activeTab={activeTab}
       onNavigate={handleNavigate}
-      onNavigate={handleNavigate}
       workspaceLabel="Employer Workspace"
       menuTitle="Employer Menu"
       welcomeTitle={activeTab === "Dashboard" ? `Welcome Back, ${employerName}` : undefined}
-      welcomeTitle={
-        activeTab === "Dashboard"
-          ? `Welcome Back, ${firstName}`
-          : undefined
-      }
       welcomeSubtitle={
         activeTab === "Dashboard"
           ? "Manage jobs, applications, and candidate suggestions in one place."
@@ -959,7 +923,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
             banner={{
               icon: ShieldCheck,
               title: "Employer Legal Verification",
-              badge: "In review",
+              badge: verificationBadge,
               description:
                 "Verification is optional. Approved employers can display a verified badge to help build trust with job seekers.",
               buttonLabel: "View Verification",
@@ -972,14 +936,26 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
           <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-soft sm:p-6 xl:col-span-2">
               <SectionHeading
-                title="Applications received"
-                subtitle="Last 7 days, across all posted jobs"
-              >
-                <span className="flex items-center gap-1 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                  <ArrowUpRight size={14} />
-                  +18% vs last week
-                </span>
-              </SectionHeading>
+  title="Applications received"
+  subtitle="Last 7 days, across all posted jobs"
+>
+  {(() => {
+    const change = getWeeklyChange(applicants);
+    const Icon = change.positive ? ArrowUpRight : ArrowDownRight;
+    return (
+      <span
+        className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold ${
+          change.positive
+            ? "border-emerald-100 bg-emerald-50 text-emerald-700"
+            : "border-red-100 bg-red-50 text-red-700"
+        }`}
+      >
+        <Icon size={14} />
+        {change.label}
+      </span>
+    );
+  })()}
+</SectionHeading>
 
               <div className="mt-5">
                 <ApplicationsChart applications={applicants} />
