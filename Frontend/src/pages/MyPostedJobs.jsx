@@ -48,6 +48,299 @@ const statusStyles = {
   Closed: "bg-stone-100 text-slate-500 border-stone-200",
 };
 
+const getJobStatus = (status) => {
+  if (status === "open") return "Active";
+  if (status === "closed") return "Closed";
+
+  return status?.charAt(0).toUpperCase() + status?.slice(1);
+};
+
+const formatDate = (date) => {
+  if (!date) return "Not specified";
+
+  return new Date(date).toLocaleDateString("en-PK", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+// Reusable popup used by Employer and Home pages
+export function JobDetailsPopup({
+  job,
+  mode = "employer",
+  onClose,
+  onEdit,
+  onCloseJob,
+  onApply,
+  isClosing = false,
+  actionError = "",
+}) {
+  if (!job) return null;
+
+  const selectedStatus = getJobStatus(job.status);
+
+  const detailBox =
+    "space-y-1 rounded-xl border border-stone-200 bg-cream p-3";
+
+  const detailLabel = "font-bold text-slate-400";
+  const detailValue = "font-bold text-slate-900";
+
+  const isEmployer = mode === "employer";
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="job-details-title"
+        onClick={(e) => e.stopPropagation()}
+        className="custom-popup-scrollbar w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 opacity-100 shadow-floating"
+        style={{ maxHeight: "90vh" }}
+      >
+        {/* Popup Header */}
+        <div className="flex items-start justify-between border-b border-stone-100 pb-3">
+          <div className="flex items-center gap-3">
+            <CompanyLogo
+              logo={job.companyLogo || job.logoUrl}
+              companyName={job.companyName || job.company}
+              size={16}
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-50 text-brand-500"
+            />
+
+            <div>
+              <h3
+                id="job-details-title"
+                className="text-sm font-bold text-slate-900"
+              >
+                {job.companyName || job.company || "Job Details"}
+              </h3>
+
+              <p className="text-[11px] text-slate-400">
+                Complete information about this job listing
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="text-slate-400 transition hover:text-slate-600"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Job Summary */}
+        <div className="space-y-3 text-xs">
+          <div className={detailBox}>
+            <div className="flex justify-between gap-3">
+              <span className={detailLabel}>Job Title:</span>
+              <span className={`${detailValue} text-right`}>
+                {job.title || "Not specified"}
+              </span>
+            </div>
+
+            <div className="flex justify-between gap-3">
+              <span className={detailLabel}>Job Status:</span>
+              <span
+                className={`rounded-lg border px-2.5 py-0.5 text-[10px] font-bold ${
+                  statusStyles[selectedStatus] ||
+                  "bg-stone-100 text-slate-500 border-stone-200"
+                }`}
+              >
+                {selectedStatus || "Not specified"}
+              </span>
+            </div>
+          </div>
+
+          {/* Job Information */}
+          <div className="space-y-1">
+            <label className="mb-1 block font-bold text-slate-700">
+              Job Information
+            </label>
+
+            <div className={detailBox}>
+              <div className="flex justify-between gap-3">
+                <span className={detailLabel}>Job Type:</span>
+                <span className={detailValue}>
+                  {job.jobType || "Not specified"}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span className={detailLabel}>Work Mode:</span>
+                <span className={detailValue}>
+                  {job.workMode || "Not specified"}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span className={detailLabel}>Location:</span>
+                <span className={`${detailValue} text-right`}>
+                  {job.location || "Not specified"}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span className={detailLabel}>Salary:</span>
+                <span className={`${detailValue} text-right`}>
+                  {job.salary
+                    ? typeof job.salary === "object"
+                      ? job.salary.min || job.salary.max
+                        ? `${job.salary.min || ""}${
+                            job.salary.min && job.salary.max
+                              ? " - "
+                              : ""
+                          }${job.salary.max || ""}`
+                        : "Not specified"
+                      : job.salary
+                    : "Not specified"}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span className={detailLabel}>Deadline:</span>
+                <span className={detailValue}>
+                  {formatDate(job.deadline)}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3">
+                <span className={detailLabel}>Vacancies:</span>
+                <span className={detailValue}>
+                  {job.vacancies || 0} Positions
+                </span>
+              </div>
+
+              {job.experience && (
+                <div className="flex justify-between gap-3">
+                  <span className={detailLabel}>Experience:</span>
+                  <span className={detailValue}>
+                    {job.experience}
+                  </span>
+                </div>
+              )}
+
+              {job.createdAt && (
+                <div className="flex justify-between gap-3">
+                  <span className={detailLabel}>Posted On:</span>
+                  <span className={detailValue}>
+                    {formatDate(job.createdAt)}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Required Skills */}
+          <div>
+            <label className="mb-1 block font-bold text-slate-700">
+              Required Skills
+            </label>
+
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-stone-200 bg-cream p-3">
+              {Array.isArray(job.skills) && job.skills.length > 0 ? (
+                job.skills.map((skill, index) => (
+                  <span
+                    key={`${skill}-${index}`}
+                    className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold text-brand-700"
+                  >
+                    <Check size={10} />
+                    {skill}
+                  </span>
+                ))
+              ) : (
+                <span className="text-xs font-medium text-slate-500">
+                  No specific skills listed.
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Full Description */}
+          <div>
+            <label className="mb-1 block font-bold text-slate-700">
+              Job Description
+            </label>
+
+            <div className="rounded-xl border border-stone-200 bg-cream p-3">
+              <p className="whitespace-pre-line text-xs font-medium leading-5 text-slate-700">
+                {job.description ||
+                  job.about ||
+                  "No description provided."}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Employer Action Error */}
+        {isEmployer && actionError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+            {actionError}
+          </div>
+        )}
+
+        {/* Popup Footer */}
+        <div className="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-3">
+          {isEmployer ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onEdit?.(job)}
+                className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+              >
+                <Pencil size={13} />
+                Edit
+              </button>
+
+              {selectedStatus === "Active" && (
+                <button
+                  type="button"
+                  onClick={onCloseJob}
+                  disabled={isClosing}
+                  className="flex items-center gap-2 rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isClosing ? (
+                    <LoaderCircle
+                      size={13}
+                      className="animate-spin"
+                    />
+                  ) : (
+                    <XCircle size={13} />
+                  )}
+                  {isClosing ? "Closing..." : "Close Job"}
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onApply?.(job)}
+              className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+            >
+              Apply Now
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl bg-stone-100 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-200"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
   const [jobs, setJobs] = useState([]);
   const [filter, setFilter] = useState("All");
@@ -57,14 +350,6 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
 
   const [isClosing, setIsClosing] = useState(false);
   const [actionError, setActionError] = useState("");
-
-  // Convert backend status into frontend status
-  const getJobStatus = (status) => {
-    if (status === "open") return "Active";
-    if (status === "closed") return "Closed";
-
-    return status?.charAt(0).toUpperCase() + status?.slice(1);
-  };
 
   // Fetch logged-in employer's jobs
   useEffect(() => {
@@ -99,7 +384,19 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
           );
         }
 
-        setJobs(data.jobs || []);
+        // Debugging: Check how many jobs backend returns
+        console.log("MY JOBS API RESPONSE:", data);
+        console.log("TOTAL JOBS RECEIVED:", data.jobs?.length);
+        console.log(
+          "JOB TITLES:",
+          data.jobs?.map((job) => job.title)
+        );
+
+        const receivedJobs = Array.isArray(data.jobs)
+          ? data.jobs
+          : [];
+
+        setJobs(receivedJobs);
       } catch (err) {
         console.error("Fetch My Jobs Error:", err);
         setError(err.message || "Something went wrong.");
@@ -138,17 +435,6 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
 
     return status === filter;
   });
-
-  // Format date
-  const formatDate = (date) => {
-    if (!date) return "Not specified";
-
-    return new Date(date).toLocaleDateString("en-PK", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
 
   const closePopup = () => {
     if (isClosing) return;
@@ -215,26 +501,12 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
   };
 
   // Navigate to original Post Job page for editing
-  const handleEditJob = () => {
-    if (!selectedJob) return;
-
-    const jobToEdit = selectedJob;
-
+  const handleEditJob = (job) => {
     setSelectedJob(null);
     setActionError("");
 
-    onEdit?.(jobToEdit);
+    onEdit?.(job);
   };
-
-  const selectedStatus = selectedJob
-    ? getJobStatus(selectedJob.status)
-    : "";
-
-  const detailBox =
-    "space-y-1 rounded-xl border border-stone-200 bg-cream p-3";
-
-  const detailLabel = "font-bold text-slate-400";
-  const detailValue = "font-bold text-slate-900";
 
   return (
     <div className="space-y-6">
@@ -307,7 +579,7 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
         </div>
       )}
 
-      {/* Jobs Grid - Shared JobCard Component */}
+      {/* Jobs Grid */}
       {!loading && !error && filteredJobs.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))] justify-start gap-4">
           {filteredJobs.map((job) => (
@@ -315,6 +587,7 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
               key={job._id}
               job={job}
               company={{
+                id: job.companyId,
                 name: job.companyName,
                 logoUrl: job.companyLogo,
               }}
@@ -330,241 +603,18 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
         </div>
       )}
 
-      {/* Job Details Popup */}
-      {selectedJob &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-            onClick={closePopup}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="job-details-title"
-              onClick={(e) => e.stopPropagation()}
-              className="custom-popup-scrollbar w-full max-w-md space-y-4 overflow-y-auto rounded-2xl border border-stone-200 bg-white p-6 opacity-100 shadow-floating"
-              style={{ maxHeight: "90vh" }}
-            >
-              {/* Popup Header */}
-              <div className="flex items-start justify-between border-b border-stone-100 pb-3">
-                <div className="flex items-center gap-3">
-                  <CompanyLogo
-                    logo={selectedJob.companyLogo}
-                    companyName={selectedJob.companyName}
-                    size={16}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-brand-50 text-brand-500"
-                  />
-
-                  <div>
-                    <h3
-                      id="job-details-title"
-                      className="text-sm font-bold text-slate-900"
-                    >
-                      {selectedJob.companyName || "Job Details"}
-                    </h3>
-
-                    <p className="text-[11px] text-slate-400">
-                      Complete information about your job listing
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={closePopup}
-                  aria-label="Close"
-                  className="text-slate-400 transition hover:text-slate-600"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {/* Job Summary */}
-              <div className="space-y-3 text-xs">
-                <div className={detailBox}>
-                  <div className="flex justify-between gap-3">
-                    <span className={detailLabel}>Job Title:</span>
-                    <span className={`${detailValue} text-right`}>
-                      {selectedJob.title || "Not specified"}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between gap-3">
-                    <span className={detailLabel}>Job Status:</span>
-                    <span
-                      className={`rounded-lg border px-2.5 py-0.5 text-[10px] font-bold ${
-                        statusStyles[selectedStatus] ||
-                        "bg-stone-100 text-slate-500 border-stone-200"
-                      }`}
-                    >
-                      {selectedStatus}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Job Information */}
-                <div className="space-y-1">
-                  <label className="mb-1 block font-bold text-slate-700">
-                    Job Information
-                  </label>
-
-                  <div className={detailBox}>
-                    <div className="flex justify-between gap-3">
-                      <span className={detailLabel}>Job Type:</span>
-                      <span className={detailValue}>
-                        {selectedJob.jobType || "Not specified"}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between gap-3">
-                      <span className={detailLabel}>Work Mode:</span>
-                      <span className={detailValue}>
-                        {selectedJob.workMode || "Not specified"}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between gap-3">
-                      <span className={detailLabel}>Location:</span>
-                      <span className={`${detailValue} text-right`}>
-                        {selectedJob.location || "Not specified"}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between gap-3">
-  <span className={detailLabel}>Salary:</span>
-  <span className={`${detailValue} text-right`}>
-    {selectedJob.salary
-      ? typeof selectedJob.salary === "object"
-        ? selectedJob.salary.min || selectedJob.salary.max
-          ? `${selectedJob.salary.min || ""}${
-              selectedJob.salary.min && selectedJob.salary.max
-                ? " - "
-                : ""
-            }${selectedJob.salary.max || ""}`
-          : "Not specified"
-        : selectedJob.salary
-      : "Not specified"}
-  </span>
-</div>
-
-                    <div className="flex justify-between gap-3">
-                      <span className={detailLabel}>Deadline:</span>
-                      <span className={detailValue}>
-                        {formatDate(selectedJob.deadline)}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between gap-3">
-                      <span className={detailLabel}>Vacancies:</span>
-                      <span className={detailValue}>
-                        {selectedJob.vacancies || 0} Positions
-                      </span>
-                    </div>
-
-                    {selectedJob.createdAt && (
-                      <div className="flex justify-between gap-3">
-                        <span className={detailLabel}>Posted On:</span>
-                        <span className={detailValue}>
-                          {formatDate(selectedJob.createdAt)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Required Skills */}
-                <div>
-                  <label className="mb-1 block font-bold text-slate-700">
-                    Required Skills
-                  </label>
-
-                  <div className="flex flex-wrap gap-1.5 rounded-xl border border-stone-200 bg-cream p-3">
-                    {Array.isArray(selectedJob.skills) &&
-                    selectedJob.skills.length > 0 ? (
-                      selectedJob.skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="inline-flex items-center gap-1 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[10px] font-bold text-brand-700"
-                        >
-                          <Check size={10} />
-                          {skill}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs font-medium text-slate-500">
-                        No specific skills listed.
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Full Description */}
-                <div>
-                  <label className="mb-1 block font-bold text-slate-700">
-                    Job Description
-                  </label>
-
-                  <div className="rounded-xl border border-stone-200 bg-cream p-3">
-                    <p className="whitespace-pre-line text-xs font-medium leading-5 text-slate-700">
-                      {selectedJob.description ||
-                        "No description provided."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Error */}
-              {actionError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
-                  {actionError}
-                </div>
-              )}
-
-              {/* Popup Footer */}
-              <div className="flex flex-wrap justify-end gap-2 border-t border-stone-100 pt-3">
-                {/* Edit Button */}
-                <button
-                  type="button"
-                  onClick={handleEditJob}
-                  className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
-                >
-                  <Pencil size={13} />
-                  Edit
-                </button>
-
-                {/* Close Job Button */}
-                {selectedStatus === "Active" && (
-                  <button
-                    type="button"
-                    onClick={handleCloseJob}
-                    disabled={isClosing}
-                    className="flex items-center gap-2 rounded-xl border border-stone-200 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isClosing ? (
-                      <LoaderCircle
-                        size={13}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <XCircle size={13} />
-                    )}
-                    {isClosing ? "Closing..." : "Close Job"}
-                  </button>
-                )}
-
-                {/* Cancel Button */}
-                <button
-                  type="button"
-                  onClick={closePopup}
-                  className="rounded-xl bg-stone-100 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-stone-200"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* Reused Job Details Popup */}
+      {selectedJob && (
+        <JobDetailsPopup
+          job={selectedJob}
+          mode="employer"
+          onClose={closePopup}
+          onEdit={handleEditJob}
+          onCloseJob={handleCloseJob}
+          isClosing={isClosing}
+          actionError={actionError}
+        />
+      )}
     </div>
   );
 }

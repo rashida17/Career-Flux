@@ -1,17 +1,19 @@
+
 import { useEffect, useRef, useState } from 'react';
-import { X, Heart, MapPin, Banknote, Briefcase, Clock, Check, Flag } from 'lucide-react';
+import { X, MapPin, Banknote, Briefcase, Clock, Check, Flag } from 'lucide-react';
 import LogoAvatar from './LogoAvatar';
 import { TYPE_LABELS, formatSalary, formatPosted, getStatusBadge } from '../data/jobs';
 
 const statusBadgeClass =
   'inline-flex items-center whitespace-nowrap rounded-full border border-brand-200/60 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700';
+
 const neutralBadgeClass =
   'inline-flex items-center whitespace-nowrap rounded-full border border-transparent bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700';
 
 const iconButtonClass =
   'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500';
 
-export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, onClose }) {
+export default function JobDetailsModal({ job, onApply, onClose }) {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -29,7 +31,7 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
     const previouslyFocused = document.activeElement;
     const originalOverflow = document.body.style.overflow;
 
-    document.body.style.overflow = 'hidden'; // lock page scroll behind the window
+    document.body.style.overflow = 'hidden';
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (e) => {
@@ -40,8 +42,13 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
 
       // Keep Tab focus inside the window
       if (e.key !== 'Tab' || !dialogRef.current) return;
-      const focusable = dialogRef.current.querySelectorAll('button:not([disabled])');
+
+      const focusable = dialogRef.current.querySelectorAll(
+        'button:not([disabled])'
+      );
+
       if (focusable.length === 0) return;
+
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
@@ -60,7 +67,7 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
       document.removeEventListener('keydown', handleKeyDown);
       clearTimeout(toastTimerRef.current);
       document.body.style.overflow = originalOverflow;
-      previouslyFocused?.focus?.(); // return focus to the card the user opened
+      previouslyFocused?.focus?.();
     };
   }, []);
 
@@ -71,10 +78,9 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
     toastTimerRef.current = setTimeout(() => setToast(''), 2500);
   };
 
-  
-
   const handleReport = () => {
     if (reported) return;
+
     setReported(true);
     showToast('Thanks, we will review this job');
   };
@@ -82,18 +88,22 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
   const statusBadge = getStatusBadge(job);
 
   const infoItems = [
-    { icon: Banknote, label: 'Salary', value: formatSalary(job.salary) },
-    { icon: MapPin, label: 'Location', value: job.location },
-    { icon: Briefcase, label: 'Experience', value: job.experience },
+    { icon: Banknote, label: 'Salary', value: formatSalary(job.salary) || 'Not specified' },
+    { icon: MapPin, label: 'Location', value: job.location || 'Not specified' },
+    { icon: Briefcase, label: 'Experience', value: job.experience || 'Not specified' },
     { icon: Clock, label: 'Posted', value: formatPosted(job.postedDaysAgo) },
   ];
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
-      {/* Backdrop: click to close */}
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden="true" />
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 bg-slate-900/50"
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
-      {/* Window: a bottom sheet on phones, a centered card on larger screens */}
+      {/* Modal */}
       <div
         ref={dialogRef}
         role="dialog"
@@ -112,27 +122,26 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
             >
               {job.title}
             </h2>
-            <p className="mt-0.5 text-sm text-stone-500">{job.company}</p>
+
+            <p className="mt-0.5 text-sm text-stone-500">
+              {job.company}
+            </p>
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {statusBadge && <span className={statusBadgeClass}>{statusBadge}</span>}
-              <span className={neutralBadgeClass}>{TYPE_LABELS[job.type]}</span>
-              <span className={neutralBadgeClass}>{job.workMode}</span>
+              {statusBadge && (
+                <span className={statusBadgeClass}>{statusBadge}</span>
+              )}
+              <span className={neutralBadgeClass}>
+                {TYPE_LABELS[job.type] || job.type}
+              </span>
+              {job.workMode && (
+                <span className={neutralBadgeClass}>{job.workMode}</span>
+              )}
             </div>
           </div>
 
-          {/* Share, Report and Close */}
+          {/* Report and Close */}
           <div className="flex shrink-0 items-center gap-0.5">
-            {/*<button
-              type="button"
-              onClick={handleShare}
-              aria-label="Copy link to this job"
-              title="Share"
-              className={iconButtonClass}
-            >
-              <Share2 className="h-[18px] w-[18px]" />
-            </button> */}
-
             <button
               type="button"
               onClick={handleReport}
@@ -143,7 +152,11 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
                 reported ? 'text-brand-500 hover:text-brand-500' : ''
               }`}
             >
-              <Flag className={`h-[18px] w-[18px] ${reported ? 'fill-brand-500' : ''}`} />
+              <Flag
+                className={`h-[18px] w-[18px] ${
+                  reported ? 'fill-brand-500' : ''
+                }`}
+              />
             </button>
 
             <button
@@ -169,23 +182,34 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
                   <Icon className="h-3.5 w-3.5" />
                   {label}
                 </dt>
-                <dd className="mt-1 text-sm font-semibold text-slate-900">{value}</dd>
+                <dd className="mt-1 text-sm font-semibold text-slate-900">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
 
           {/* About the role */}
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">About the role</h3>
-            <p className="mt-2 text-sm leading-6 text-stone-600">{job.about}</p>
+            <h3 className="text-sm font-bold text-slate-900">
+              About the role
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-stone-600">
+              {job.about || 'No description provided.'}
+            </p>
           </section>
 
           {/* Requirements */}
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">Requirements</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              Requirements
+            </h3>
             <ul className="mt-3 space-y-2.5">
-              {job.requirements.map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-sm text-stone-600">
+              {(job.requirements || []).map((item) => (
+                <li
+                  key={item}
+                  className="flex items-start gap-2.5 text-sm text-stone-600"
+                >
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
                   <span>{item}</span>
                 </li>
@@ -195,9 +219,11 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
 
           {/* Skills */}
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">Skills</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              Skills
+            </h3>
             <ul className="mt-3 flex flex-wrap gap-2">
-              {job.skills.map((skill) => (
+              {(job.skills || []).map((skill) => (
                 <li
                   key={skill}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
@@ -213,14 +239,10 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
         <div className="flex items-center gap-3 border-t border-stone-100 bg-white p-4 sm:px-6">
           <button
             type="button"
-            aria-pressed={isSaved}
-            onClick={() => onToggleSave(job.id)}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500"
+            onClick={onClose}
+            className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500"
           >
-            <Heart
-              className={`h-4 w-4 ${isSaved ? 'fill-brand-500 text-brand-500' : 'text-slate-500'}`}
-            />
-            {isSaved ? 'Saved' : 'Save'}
+            Cancel
           </button>
 
           <button
@@ -232,8 +254,11 @@ export default function JobDetailsModal({ job, isSaved, onToggleSave, onApply, o
           </button>
         </div>
 
-        {/* Confirmation message for Share and Report. aria-live reads it aloud. */}
-        <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center px-4">
+        {/* Confirmation message */}
+        <div
+          aria-live="polite"
+          className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center px-4"
+        >
           {toast && (
             <span className="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg">
               {toast}
