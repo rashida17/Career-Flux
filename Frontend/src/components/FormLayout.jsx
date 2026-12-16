@@ -331,7 +331,7 @@ export default function FormLayout({
       {toast.text && (
         <div
           role={toast.type === "error" ? "alert" : "status"}
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+          className="fixed top-1/2 left-1/2 z-50 flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
         >
           {toast.type === "error" ? (
             <AlertCircle size={15} className="shrink-0 text-brand-200" />

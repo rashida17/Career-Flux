@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Briefcase, Mail, Phone, User } from "lucide-react";
 import FormLayout from "../components/FormLayout";
 
@@ -13,12 +13,17 @@ function PhotoUpload({ photo, setPhoto }) {
   const fileRef = useRef(null);
   const [error, setError] = useState("");
 
-  const preview =
-    typeof photo === "string"
-      ? photo
-      : photo instanceof File
-      ? URL.createObjectURL(photo)
-      : "";
+  const preview = useMemo(
+    () => (photo instanceof File ? URL.createObjectURL(photo) : photo || ""),
+    [photo]
+  );
+
+  useEffect(
+    () => () => {
+      if (photo instanceof File) URL.revokeObjectURL(preview);
+    },
+    [photo, preview]
+  );
 
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
@@ -29,13 +34,7 @@ function PhotoUpload({ photo, setPhoto }) {
         setError("Image must be 2MB or smaller.");
       } else {
         setError("");
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          if (typeof reader.result === "string") {
-            setPhoto(reader.result);
-          }
-        };
-        reader.readAsDataURL(file);
+        setPhoto(file);
       }
     }
     e.target.value = "";
@@ -77,8 +76,10 @@ export default function EmployerProfileForm({
 }) {
   const handleSave = async (values) => {
     const result = await onSave?.(values);
+    if (result === false) return false;
+    const savedPhoto =
+      result?.photo || (typeof values.photo === "string" ? values.photo : "");
 
-    // Sync updated photo & name with Header immediately and persist in stored user
     try {
       const storage = localStorage.getItem("careerFluxUser")
         ? localStorage
@@ -92,20 +93,20 @@ export default function EmployerProfileForm({
               user: {
                 ...parsed.user,
                 name: values.fullName || parsed.user.name,
-                photo: values.photo ?? parsed.user.photo,
-                avatar: values.photo ?? parsed.user.avatar,
+                photo: savedPhoto ?? parsed.user.photo,
+                avatar: savedPhoto ?? parsed.user.avatar,
               },
             }
           : {
               ...parsed,
               name: values.fullName || parsed.name,
-              photo: values.photo ?? parsed.photo,
-              avatar: values.photo ?? parsed.avatar,
+              photo: savedPhoto ?? parsed.photo,
+              avatar: savedPhoto ?? parsed.avatar,
             };
         storage.setItem("careerFluxUser", JSON.stringify(updated));
       }
-    } catch {
-      // Ignore storage parse issues
+    } catch (error) {
+      console.error("Unable to sync employer profile with header:", error);
     }
 
     window.dispatchEvent(new Event("careerFluxProfileUpdate"));

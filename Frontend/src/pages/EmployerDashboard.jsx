@@ -750,10 +750,13 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   // SAVE EMPLOYER PROFILE
   const handleProfileSave = async (values) => {
     try {
-      setEmployerProfile(await saveEmployerProfile(values));
+      const saved = await saveEmployerProfile(values);
+      setEmployerProfile(saved);
       setNotice("Your profile details were updated successfully.");
+      return saved;
     } catch (err) {
       setNotice(err.message);
+      return false;
     }
   };
 
@@ -766,8 +769,10 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       setCompanyWebsite(saved.website || "");
 
       setNotice("Your company profile was saved successfully.");
+      return saved;
     } catch (err) {
       setNotice(err.message);
+      return false;
     }
   };
 

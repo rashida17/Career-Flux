@@ -122,6 +122,7 @@ export default function Header({
     profileData?.company_logo ||
     user?.avatar ||
     user?.profilePicture ||
+    user?.photo ||
     user?.logo ||
     user?.companyLogo ||
     user?.company_logo;
@@ -159,7 +160,7 @@ export default function Header({
 
       const endpoint =
         normalizedRole === "employer"
-          ? `${API_BASE_URL}/api/employer/profile`
+          ? `${API_BASE_URL}/api/employer-profile/me`
           : normalizedRole === "jobseeker"
           ? `${API_BASE_URL}/api/jobseeker/profile`
           : null;
@@ -179,7 +180,9 @@ export default function Header({
 
         if (res.ok) {
           const data = await res.json();
-          setProfileData(data.profile || data.employer || data || null);
+          setProfileData(
+            data.profile || data.employer || data.data || data || null
+          );
         } else {
           setProfileData(null);
         }
