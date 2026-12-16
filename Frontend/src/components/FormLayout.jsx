@@ -1,5 +1,5 @@
-
 import { useEffect, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import {
   FileField,
   ProfileProgress,
@@ -69,6 +69,9 @@ export default function FormLayout({
   fields,
   initialValues = {},
   onSubmit,
+  onSubmitAttempt,
+  successMessage = "Your profile details were updated successfully.",
+  externalToast = null,
   headerTop,
   before,
   after,
@@ -85,8 +88,23 @@ export default function FormLayout({
   });
 
   const [errors, setErrors] = useState({});
+  const [toast, setToast] = useState({ type: "", text: "" });
 
-  // Sync values when asynchronously loaded profile data arrives.
+  useEffect(() => {
+    if (!toast.text) return undefined;
+    const timer = setTimeout(() => setToast({ type: "", text: "" }), 2800);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (externalToast?.text) {
+      setToast({
+        type: externalToast.type || "error",
+        text: externalToast.text,
+      });
+    }
+  }, [externalToast]);
+
   const initialValuesKey = JSON.stringify(initialValues);
 
   useEffect(() => {
@@ -136,43 +154,74 @@ export default function FormLayout({
     return submissionValues;
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-
+  const runValidation = () => {
     const next = {};
+    let firstErrorMessage = "";
 
     fields.forEach((field) => {
       const msg = validateField(field, values[field.name], values);
-      if (msg) next[field.name] = msg;
+      if (msg) {
+        next[field.name] = msg;
+        if (!firstErrorMessage) {
+          firstErrorMessage = msg;
+        }
+      }
     });
 
     setErrors(next);
+    return { isValid: Object.keys(next).length === 0, firstErrorMessage };
+  };
 
-    if (Object.keys(next).length) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    onSubmitAttempt?.(values);
 
-    onSubmit?.(getSubmissionValues());
+    const { isValid, firstErrorMessage } = runValidation();
+
+    if (!isValid) {
+      setToast({ type: "error", text: firstErrorMessage });
+      return;
+    }
+
+    try {
+      const result = await onSubmit?.(getSubmissionValues());
+      if (result !== false && successMessage) {
+        setToast({ type: "success", text: successMessage });
+      }
+    } catch (err) {
+      setToast({
+        type: "error",
+        text: err?.message || "Something went wrong while saving.",
+      });
+    }
   };
 
   const isFormValid = fields.every(
     (field) => !validateField(field, values[field.name], values),
   );
 
-  const handleNext = () => {
-    const next = {};
+  const handleNext = async () => {
+    const { isValid, firstErrorMessage } = runValidation();
 
-    fields.forEach((field) => {
-      const message = validateField(field, values[field.name], values);
-      if (message) next[field.name] = message;
-    });
-
-    setErrors(next);
-
-    if (Object.keys(next).length) return;
+    if (!isValid) {
+      setToast({ type: "error", text: firstErrorMessage });
+      return;
+    }
 
     const submissionValues = getSubmissionValues();
 
-    onSubmit?.(submissionValues);
-    onNext?.(submissionValues);
+    try {
+      const result = await onSubmit?.(submissionValues);
+      if (result !== false && successMessage) {
+        setToast({ type: "success", text: successMessage });
+      }
+      onNext?.(submissionValues);
+    } catch (err) {
+      setToast({
+        type: "error",
+        text: err?.message || "Something went wrong while saving.",
+      });
+    }
   };
 
   const slotProps = { values, setValue };
@@ -237,9 +286,10 @@ export default function FormLayout({
           typeLabel={f.typeLabel}
           value={values[f.name]}
           onPick={(file) => setValue(f.name, file)}
-          onReject={(msg) =>
-            setErrors((p) => ({ ...p, [f.name]: msg }))
-          }
+          onReject={(msg) => {
+            setErrors((p) => ({ ...p, [f.name]: msg }));
+            setToast({ type: "error", text: msg });
+          }}
         />
       );
     }
@@ -277,89 +327,105 @@ export default function FormLayout({
   );
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      noValidate
-      className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8"
-    >
-      <div className="flex flex-col gap-4 border-b border-stone-100 pb-6 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-1 items-start justify-between gap-4">
-          <div>
-            {headerTop}
+    <>
+      {toast.text && (
+        <div
+          role={toast.type === "error" ? "alert" : "status"}
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+        >
+          {toast.type === "error" ? (
+            <AlertCircle size={15} className="shrink-0 text-brand-200" />
+          ) : (
+            <CheckCircle2 size={15} className="shrink-0 text-brand-200" />
+          )}
+          <span>{toast.text}</span>
+        </div>
+      )}
 
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-              {title}
-            </h1>
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8"
+      >
+        <div className="flex flex-col gap-4 border-b border-stone-100 pb-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-1 items-start justify-between gap-4">
+            <div>
+              {headerTop}
 
-            {description && (
-              <p className="mt-1 text-sm text-stone-500">
-                {description}
-              </p>
+              <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+                {title}
+              </h1>
+
+              {description && (
+                <p className="mt-1 text-sm text-stone-500">
+                  {description}
+                </p>
+              )}
+            </div>
+
+            {completedSections && (
+              <ProfileProgress completedSections={completedSections} />
             )}
           </div>
 
-          {completedSections && (
-            <ProfileProgress completedSections={completedSections} />
-          )}
+          {submitPlacement === "header" &&
+            submitBtn("shrink-0 self-start")}
         </div>
 
-        {submitPlacement === "header" &&
-          submitBtn("shrink-0 self-start")}
-      </div>
+        {before && (
+          <div className="mt-6">{before(slotProps)}</div>
+        )}
 
-      {before && (
-        <div className="mt-6">{before(slotProps)}</div>
-      )}
+        <div
+          className={`mt-6 grid grid-cols-1 gap-5 ${
+            columns === 2 ? "md:grid-cols-2" : ""
+          }`}
+        >
+          {fields.map((f) => {
+            const isDisabled =
+              Boolean(f.disabled) || Boolean(f.disabledWhen?.(values));
 
-      <div
-        className={`mt-6 grid grid-cols-1 gap-5 ${
-          columns === 2 ? "md:grid-cols-2" : ""
-        }`}
-      >
-        {fields.map((f) => {
-          const isDisabled =
-            Boolean(f.disabled) || Boolean(f.disabledWhen?.(values));
-
-          return (
-            <div
-              key={f.name}
-              className={`${
-                columns === 2 &&
-                (f.full || f.type === "file" || f.type === "textarea")
-                  ? "md:col-span-2"
-                  : ""
-              } ${isDisabled ? "opacity-60 grayscale" : ""}`}
-            >
-              {renderField(f)}
-            </div>
-          );
-        })}
-      </div>
-
-      {submitPlacement === "bottom" && (
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {submitBtn(
-            nextLabel
-              ? "min-w-48 px-8"
-              : `w-full py-3.5 ${bottomSubmitClassName}`,
-          )}
-
-          {nextLabel && (
-            <button
-              type="button"
-              onClick={handleNext}
-              disabled={!isFormValid}
-              className="min-w-48 rounded-xl bg-brand-500 px-8 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400"
-            >
-              {nextLabel}
-            </button>
-          )}
+            return (
+              <div
+                key={f.name}
+                className={`${
+                  columns === 2 &&
+                  (f.full || f.type === "file" || f.type === "textarea")
+                    ? "md:col-span-2"
+                    : ""
+                } ${isDisabled ? "opacity-60 grayscale" : ""}`}
+              >
+                {renderField(f)}
+              </div>
+            );
+          })}
         </div>
-      )}
 
-      {after && (
-        <div className="mt-8">{after(slotProps)}</div>
-      )}
-    </form>
+        {submitPlacement === "bottom" && (
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {submitBtn(
+              nextLabel
+                ? "min-w-48 px-8"
+                : `w-full py-3.5 ${bottomSubmitClassName}`,
+            )}
+
+            {nextLabel && (
+              <button
+                type="button"
+                onClick={handleNext}
+                disabled={!isFormValid}
+                className="min-w-48 rounded-xl bg-brand-500 px-8 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-400"
+              >
+                {nextLabel}
+              </button>
+            )}
+          </div>
+        )}
+
+        {after && (
+          <div className="mt-8">{after(slotProps)}</div>
+        )}
+      </form>
+    </>
   );
 }
