@@ -3,17 +3,14 @@ import { useOutletContext } from "react-router-dom";
 import {
   Plus,
   Trash2,
-  Sparkles,
   BadgeCheck,
   AlertCircle,
   ExternalLink,
   X,
   Award,
   Folder,
-  Target,
   CheckCircle2,
   Loader2,
-  Compass,
   Link2,
   UploadCloud,
   Layers,
@@ -22,127 +19,19 @@ import {
   FileCheck2,
   Search,
 } from "lucide-react";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000";
+import CareerMatchPanel from "../components/jobseeker/skills/CareerMatchPanel";
+import {
+  createEvidence as createEvidenceRequest,
+  createSkill as createSkillRequest,
+  deleteEvidence as deleteEvidenceRequest,
+  deleteSkill as deleteSkillRequest,
+  getSkills as getSkillsRequest,
+} from "../api/jobSeekerSkills";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
 const EVIDENCE_TYPES = ["Project", "Certificate"];
 const FILE_ACCEPT = "application/pdf,image/png,image/jpeg";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const SUGGESTED_ROLES = [
-  "Frontend Developer",
-  "Full Stack Developer",
-  "Backend Developer",
-  "UI/UX Designer",
-];
-
-const ROLE_CATALOG = [
-  {
-    keys: [
-      "frontend",
-      "front end",
-      "front-end",
-      "react developer",
-      "web developer",
-    ],
-    title: "Frontend Developer",
-    skills: [
-      { name: "HTML", reason: "Foundation of every web interface" },
-      { name: "CSS", reason: "Layout and responsive design" },
-      { name: "JavaScript", reason: "Core language of frontend work" },
-      { name: "React", reason: "Most requested frontend library" },
-      { name: "Tailwind CSS", reason: "Popular utility-first styling" },
-      { name: "TypeScript", reason: "Widely required in frontend listings" },
-      { name: "Next.js", reason: "Popular React framework" },
-      { name: "Testing (Jest)", reason: "Expected by quality-focused teams" },
-      { name: "Git", reason: "Core tool for collaboration" },
-    ],
-  },
-  {
-    keys: ["backend", "back end", "back-end", "node", "api developer"],
-    title: "Backend Developer",
-    skills: [
-      { name: "Node.js", reason: "Common runtime for backend services" },
-      { name: "Express", reason: "Standard framework for Node APIs" },
-      { name: "SQL", reason: "Relational database querying" },
-      { name: "PostgreSQL", reason: "Widely used production database" },
-      { name: "REST APIs", reason: "Core of backend development" },
-      { name: "Authentication (JWT)", reason: "Required for secure apps" },
-      { name: "Git", reason: "Core tool for collaboration" },
-    ],
-  },
-  {
-    keys: ["full stack", "fullstack", "full-stack"],
-    title: "Full Stack Developer",
-    skills: [
-      { name: "HTML", reason: "Foundation of every web interface" },
-      { name: "JavaScript", reason: "Used on frontend and backend" },
-      { name: "React", reason: "Most requested frontend library" },
-      { name: "Node.js", reason: "Common backend runtime" },
-      { name: "SQL", reason: "Relational databases" },
-      { name: "REST APIs", reason: "Connects frontend and backend" },
-      { name: "Git", reason: "Core tool for collaboration" },
-    ],
-  },
-  {
-    keys: ["data analyst", "data analysis", "analyst"],
-    title: "Data Analyst",
-    skills: [
-      { name: "SQL", reason: "Primary tool for querying data" },
-      { name: "Excel", reason: "Common for quick analysis" },
-      { name: "Python", reason: "Data cleaning and analysis" },
-      { name: "Power BI", reason: "Popular dashboard tool" },
-      { name: "Statistics", reason: "Interpreting data correctly" },
-    ],
-  },
-  {
-    keys: ["ui", "ux", "designer", "design"],
-    title: "UI/UX Designer",
-    skills: [
-      { name: "Figma", reason: "Industry-standard design tool" },
-      { name: "Wireframing", reason: "Plans layouts before design" },
-      { name: "Prototyping", reason: "Tests ideas before development" },
-      { name: "User Research", reason: "Grounds design in real needs" },
-      { name: "Design Systems", reason: "Keeps interfaces consistent" },
-    ],
-  },
-];
-
-const mockAiMatch = (role) => {
-  const q = role.trim().toLowerCase();
-  const found = ROLE_CATALOG.find((r) => r.keys.some((k) => q.includes(k)));
-  return new Promise((resolve) =>
-    setTimeout(
-      () =>
-        resolve(
-          found
-            ? { roleTitle: found.title, requiredSkills: found.skills }
-            : { roleTitle: null, requiredSkills: [] }
-        ),
-      650
-    )
-  );
-};
-
-const getAuthToken = () =>
-  localStorage.getItem("careerFluxToken") ||
-  sessionStorage.getItem("careerFluxToken") ||
-  localStorage.getItem("token") ||
-  sessionStorage.getItem("token");
-
-const authHeaders = (extra = {}) => {
-  const token = getAuthToken();
-  return { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-};
-
-const fileToBase64 = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString("en-GB", {
@@ -776,19 +665,8 @@ export default function JobSeekerSkillsForm({
   const [confirm, setConfirm] = useState(null);
   const [toast, setToast] = useState("");
 
-  const [roleInput, setRoleInput] = useState(initialTargetRole);
-  const [roleError, setRoleError] = useState("");
-  const [aiStatus, setAiStatus] = useState("idle");
-  const [aiResult, setAiResult] = useState({
-    roleTitle: null,
-    requiredSkills: [],
-  });
-
-  const searchId = useRef(0);
   const toastTimer = useRef(null);
   const skillNameInputRef = useRef(null);
-  const onRoleChangeRef = useRef(onTargetRoleChange);
-  onRoleChangeRef.current = onTargetRoleChange;
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -811,35 +689,12 @@ export default function JobSeekerSkillsForm({
     setShowAddModal(true);
   };
 
-  const runSearch = useCallback(async (role) => {
-    const value = (role || "").trim();
-    if (value.length < 3) {
-      return setRoleError("Enter a job role (at least 3 characters).");
-    }
-    setRoleInput(value);
-    setRoleError("");
-    setAiStatus("loading");
-    const myId = ++searchId.current;
-    try {
-      const res = await mockAiMatch(value);
-      if (myId !== searchId.current) return;
-      setAiResult(res);
-      setAiStatus(res.roleTitle ? "done" : "unknown");
-      if (res.roleTitle) onRoleChangeRef.current?.(res.roleTitle);
-    } catch {
-      if (myId === searchId.current) setAiStatus("error");
-    }
-  }, []);
-
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/jobseeker/skills`, {
-          headers: authHeaders(),
-        });
-        const data = await res.json();
-        if (active && res.ok && Array.isArray(data.skills)) {
+        const { ok, data } = await getSkillsRequest();
+        if (active && ok && Array.isArray(data.skills)) {
           setSkills(data.skills);
           if (data.skills.length > 0) {
             setSelectedId((prev) => prev ?? data.skills[0]._id);
@@ -852,44 +707,14 @@ export default function JobSeekerSkillsForm({
       }
     })();
 
-    if (initialTargetRole) runSearch(initialTargetRole);
     return () => {
       active = false;
     };
-  }, [initialTargetRole, runSearch]);
-
-  const clearRoleSearch = () => {
-    searchId.current++;
-    setRoleInput("");
-    setRoleError("");
-    setAiStatus("idle");
-    setAiResult({ roleTitle: null, requiredSkills: [] });
-  };
+  }, [initialTargetRole]);
 
   const total = skills.length;
   const proofiedCount = skills.filter(isProofied).length;
   const needsProof = total - proofiedCount;
-
-  const haveSet = useMemo(
-    () => new Set(skills.map((s) => s.skill_name.toLowerCase())),
-    [skills]
-  );
-
-  const matched = useMemo(
-    () => aiResult.requiredSkills.filter((r) => haveSet.has(r.name.toLowerCase())),
-    [aiResult, haveSet]
-  );
-
-  const missing = useMemo(
-    () =>
-      aiResult.requiredSkills.filter((r) => !haveSet.has(r.name.toLowerCase())),
-    [aiResult, haveSet]
-  );
-
-  const requiredTotal = aiResult.requiredSkills.length;
-  const matchPct = requiredTotal
-    ? Math.round((matched.length / requiredTotal) * 100)
-    : 0;
 
   const visibleSkills = useMemo(() => {
     const q = skillQuery.trim().toLowerCase();
@@ -914,18 +739,7 @@ export default function JobSeekerSkillsForm({
 
   const addSkill = async (values, isAi = false) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/jobseeker/skills`, {
-        method: "POST",
-        headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({
-          skill_name: values.skill_name.trim(),
-          proficiency_level: values.proficiency_level || "Beginner",
-          is_ai_suggested: isAi,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Failed to add skill");
-
+      const data = await createSkillRequest(values, isAi);
       const created = data.skill || data;
       setSkills((prev) => [created, ...prev]);
       if (created?._id) setSelectedId(created._id);
@@ -963,25 +777,7 @@ export default function JobSeekerSkillsForm({
   const addProof = async (values) => {
     if (!proofFor) return false;
     try {
-      const file = values.mode === "file" ? values.proof_file : null;
-      const base64File = file ? await fileToBase64(file) : null;
-
-      const res = await fetch(
-        `${API_BASE_URL}/api/jobseeker/skills/${proofFor}/evidence`,
-        {
-          method: "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({
-            evidence_title: values.evidence_title,
-            evidence_type: values.evidence_type,
-            description: values.description,
-            proof_link: base64File || values.proof_link,
-            file_name: file ? file.name : null,
-          }),
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Failed to add proof");
+      const data = await createEvidenceRequest(proofFor, values);
 
       if (data.skill) {
         setSkills((prev) =>
@@ -1001,18 +797,8 @@ export default function JobSeekerSkillsForm({
   const doConfirm = async () => {
     if (!confirm) return;
     try {
-      const url =
-        confirm.type === "skill"
-          ? `${API_BASE_URL}/api/jobseeker/skills/${confirm.skillId}`
-          : `${API_BASE_URL}/api/jobseeker/skills/${confirm.skillId}/evidence/${confirm.evidenceId}`;
-
-      const res = await fetch(url, {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-      if (!res.ok) throw new Error("Failed to delete");
-
       if (confirm.type === "skill") {
+        await deleteSkillRequest(confirm.skillId);
         setSkills((prev) => {
           const remaining = prev.filter((s) => s._id !== confirm.skillId);
           setSelectedId((cur) =>
@@ -1022,7 +808,10 @@ export default function JobSeekerSkillsForm({
         });
 
       } else {
-        const data = await res.json().catch(() => ({}));
+        const data = await deleteEvidenceRequest(
+          confirm.skillId,
+          confirm.evidenceId
+        );
         setSkills((prev) =>
           prev.map((s) =>
             s._id !== confirm.skillId
@@ -1042,12 +831,6 @@ export default function JobSeekerSkillsForm({
     } finally {
       setConfirm(null);
     }
-  };
-
-  const getRoadmap = (name) => {
-    if (onGenerateRoadmap) onGenerateRoadmap(name, aiResult.roleTitle);
-    else if (onNavigate) onNavigate("Career Roadmap", { focusSkills: [name] });
-    else notify(`Roadmap for ${name} is coming soon.`);
   };
 
   const filters = [
@@ -1259,203 +1042,23 @@ export default function JobSeekerSkillsForm({
             </div>
           </section>
 
-          {/* Right Column: AI Career Match */}
-          <aside className="lg:sticky lg:top-6 lg:col-span-5">
-            <section className="flex flex-col rounded-3xl border border-stone-200/80 bg-white p-6 shadow-xs sm:p-7">
-              <div className="flex items-center gap-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#c84b31]/15 bg-[#fdf4f2] text-[#c84b31]">
-                  <Sparkles size={19} />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
-                    AI Career Match
-                  </h2>
-                  <p className="text-xs font-medium text-stone-500">
-                    {aiStatus === "done"
-                      ? `Role benchmark: ${aiResult.roleTitle}`
-                      : "Compare your skills against target roles"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-5">
-                <SearchInputBar
-                  value={roleInput}
-                  onChange={(val) => {
-                    setRoleInput(val);
-                    setRoleError("");
-                  }}
-                  onClear={clearRoleSearch}
-                  onSubmit={() => runSearch(roleInput)}
-                  placeholder="e.g., Full Stack Developer..."
-                  ariaLabel="Target job role"
-                  submitLabel="Search role match"
-                  loading={aiStatus === "loading"}
-                  error={roleError}
-                />
-              </div>
-
-              <div className="mt-5">
-                {aiStatus === "idle" && (
-                  <div className="flex min-h-[240px] flex-col items-center justify-center rounded-2xl bg-[#faf8f5] px-5 py-8 text-center">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#c84b31]/15 bg-[#fdf4f2] text-[#c84b31]">
-                      <Target size={20} />
-                    </span>
-                    <p className="mt-3 text-sm font-bold text-slate-900">
-                      No role selected yet
-                    </p>
-                    <p className="mt-1 max-w-xs text-xs leading-relaxed text-stone-500">
-                      Search a target role or pick a suggestion below to see matched skills and gaps.
-                    </p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-                      {SUGGESTED_ROLES.map((role) => (
-                        <button
-                          key={role}
-                          type="button"
-                          onClick={() => runSearch(role)}
-                          className="rounded-full border border-stone-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#c84b31]/40 hover:bg-[#fdf4f2] hover:text-[#c84b31]"
-                        >
-                          {role}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {aiStatus === "loading" && (
-                  <div className="space-y-2.5">
-                    {[0, 1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        className="h-12 animate-pulse rounded-xl bg-[#faf8f5]"
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {aiStatus === "unknown" && (
-                  <div className="rounded-2xl bg-[#faf8f5] px-5 py-8 text-center">
-                    <p className="text-sm font-bold text-slate-900">
-                      No preset breakdown for &ldquo;{roleInput}&rdquo;
-                    </p>
-                    <p className="mt-1 text-xs text-stone-500">
-                      Try one of these popular roles:
-                    </p>
-                    <div className="mt-3.5 flex flex-wrap justify-center gap-1.5">
-                      {SUGGESTED_ROLES.map((role) => (
-                        <button
-                          key={role}
-                          type="button"
-                          onClick={() => runSearch(role)}
-                          className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-[#c84b31]/40 hover:bg-[#fdf4f2] hover:text-[#c84b31]"
-                        >
-                          {role}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {aiStatus === "done" && (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl bg-[#faf8f5] p-4">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                          Role Readiness
-                        </p>
-                        <p className="text-xs font-extrabold text-slate-900">
-                          {matched.length} / {requiredTotal} skills ({matchPct}%)
-                        </p>
-                      </div>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-stone-200/80">
-                        <div
-                          className="h-full rounded-full bg-[#c84b31] transition-all duration-500"
-                          style={{ width: `${matchPct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                        Matched ({matched.length})
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {matched.length > 0 ? (
-                          matched.map((m) => (
-                            <span
-                              key={m.name}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-1 text-xs font-semibold text-emerald-700"
-                            >
-                              <CheckCircle2 size={12} aria-hidden="true" />
-                              {formatSkillTitle(m.name)}
-                            </span>
-                          ))
-                        ) : (
-                          <p className="text-xs text-stone-500">
-                            None of the core skills for this role are in your list yet.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
-                        Skill Gaps ({missing.length})
-                      </p>
-                      {missing.length === 0 ? (
-                        <p className="mt-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
-                          You have all core skills for {aiResult.roleTitle}!
-                        </p>
-                      ) : (
-                        <ul className="mt-2 space-y-2">
-                          {missing.map((s) => (
-                            <li
-                              key={s.name}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-stone-200/75 bg-[#faf8f5]/75 px-3.5 py-2.5 transition-colors hover:border-[#c84b31]/30 hover:bg-white"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-bold text-slate-900">
-                                  {formatSkillTitle(s.name)}
-                                </p>
-                                <p className="truncate text-xs text-stone-500">
-                                  {s.reason}
-                                </p>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => getRoadmap(s.name)}
-                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#c84b31]/20 bg-white px-2.5 text-[11px] font-bold text-[#c84b31] transition-colors hover:bg-[#fdf4f2]"
-                                >
-                                  <Compass size={12} />
-                                  <span>Roadmap</span>
-                                </button>
-                                <IconButton
-                                  label={`Add ${s.name}`}
-                                  onClick={() =>
-                                    addSkill(
-                                      {
-                                        skill_name: s.name,
-                                        proficiency_level: "Beginner",
-                                      },
-                                      true
-                                    )
-                                  }
-                                  className="bg-white ring-1 ring-inset ring-stone-200/80"
-                                >
-                                  <Plus size={14} />
-                                </IconButton>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-          </aside>
+          <CareerMatchPanel
+            skills={skills}
+            initialTargetRole={initialTargetRole}
+            onTargetRoleChange={onTargetRoleChange}
+            onGenerateRoadmap={onGenerateRoadmap}
+            onNavigate={onNavigate}
+            onNotify={notify}
+            onAddSuggestedSkill={(name) =>
+              addSkill(
+                { skill_name: name, proficiency_level: "Beginner" },
+                true
+              )
+            }
+            formatSkillTitle={formatSkillTitle}
+            SearchInputBarComponent={SearchInputBar}
+            IconButtonComponent={IconButton}
+          />
         </div>
       </div>
 

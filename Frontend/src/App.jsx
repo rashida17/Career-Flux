@@ -21,6 +21,7 @@ import {
 
 function PublicCompanyProfileRoute() {
   const { companyId } = useParams();
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <CompanyProfile companyId={companyId} />
@@ -42,10 +43,12 @@ export default function App() {
 
             {/* Admin */}
             <Route path="/admin" element={<AdminDashboard />} />
+
             <Route
               path="/admin/manage-accounts"
               element={<ManageAccountsPage />}
             />
+
             <Route
               path="/admin/company-verification"
               element={<AdminCompanyVerification />}
@@ -56,27 +59,80 @@ export default function App() {
               path="/employerdashboard"
               element={<EmployerDashboard />}
             />
-            <Route path="/employer" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/employer-profile" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/company-profile" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/company-public-profile" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/verification" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/post-job" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/my-posted-jobs" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/all-applications" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/search-candidates" element={<EmployerDashboard />} />
-            <Route path="/employerdashboard/reports-complaints" element={<EmployerDashboard />} />
+
+            <Route
+              path="/employer"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/employer-profile"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/company-profile"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/company-public-profile"
+              element={<EmployerDashboard />}
+            />
+
+            {/* Employer company profile with sidebar */}
+            <Route
+              path="/employerdashboard/company/:companyId"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/verification"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/post-job"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/my-posted-jobs"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/all-applications"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/search-candidates"
+              element={<EmployerDashboard />}
+            />
+
+            <Route
+              path="/employerdashboard/reports-complaints"
+              element={<EmployerDashboard />}
+            />
+
             <Route
               path="/post-job"
               element={<EmployerDashboard initialTab="Post a Job" />}
             />
+
             <Route
               path="/reports-complaints"
               element={
                 <EmployerDashboard initialTab="Reports & Complaints" />
               }
             />
-            <Route path="/company/:companyId" element={<PublicCompanyProfileRoute />} />
+
+            {/* Public company profile without employer sidebar */}
+            <Route
+              path="/company/:companyId"
+              element={<PublicCompanyProfileRoute />}
+            />
 
             {/* Job Seeker */}
             {jobSeekerRoutes}

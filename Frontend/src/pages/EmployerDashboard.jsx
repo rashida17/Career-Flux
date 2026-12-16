@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import DashboardLayout from "../components/DashboardLayout";
 import DashboardOverview from "../components/DashboardOverview";
 import ApplicantCard from "../components/ApplicantCard";
@@ -25,7 +25,7 @@ import {
 import { getMyVerification, submitVerification } from "../api/verification";
 
 import {
-    ArrowDownRight,
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   BriefcaseBusiness,
@@ -136,19 +136,30 @@ function Step({ number, title, description, last = false }) {
 function ApplicationsChart({ applications = [] }) {
   const dayLabels = [];
   const dayCounts = [];
+
   for (let offset = 6; offset >= 0; offset -= 1) {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
     date.setDate(date.getDate() - offset);
+
     const nextDate = new Date(date);
     nextDate.setDate(nextDate.getDate() + 1);
-    dayLabels.push(date.toLocaleDateString("en-US", { weekday: "short" }));
+
+    dayLabels.push(
+      date.toLocaleDateString("en-US", { weekday: "short" })
+    );
+
     dayCounts.push(
       applications.filter((application) => {
-        const appliedAt = new Date(application.appliedAt || application.appliedOn);
-        return !Number.isNaN(appliedAt.getTime()) &&
+        const appliedAt = new Date(
+          application.appliedAt || application.appliedOn
+        );
+
+        return (
+          !Number.isNaN(appliedAt.getTime()) &&
           appliedAt >= date &&
-          appliedAt < nextDate;
+          appliedAt < nextDate
+        );
       }).length
     );
   }
@@ -207,19 +218,39 @@ function ApplicationsChart({ applications = [] }) {
 
 function HiringFunnelCard({ applications = [] }) {
   const appliedCount = applications.length;
+
   const shortlistedCount = applications.filter((application) =>
     ["Shortlisted", "Accepted", "Hired"].includes(application.status)
   ).length;
+
   const hiredCount = applications.filter((application) =>
     ["Accepted", "Hired"].includes(application.status)
   ).length;
+
   const percentage = (count) =>
     appliedCount === 0 ? 0 : Math.round((count / appliedCount) * 100);
-const stages = [
-    { label: "Applied", count: appliedCount, percentage: appliedCount ? 100 : 0, barColor: "bg-brand-500" },
-    { label: "Shortlisted", count: shortlistedCount, percentage: percentage(shortlistedCount), barColor: "bg-[#D66C58]" },
-    { label: "Hired", count: hiredCount, percentage: percentage(hiredCount), barColor: "bg-emerald-500" },
+
+  const stages = [
+    {
+      label: "Applied",
+      count: appliedCount,
+      percentage: appliedCount ? 100 : 0,
+      barColor: "bg-brand-500",
+    },
+    {
+      label: "Shortlisted",
+      count: shortlistedCount,
+      percentage: percentage(shortlistedCount),
+      barColor: "bg-[#D66C58]",
+    },
+    {
+      label: "Hired",
+      count: hiredCount,
+      percentage: percentage(hiredCount),
+      barColor: "bg-emerald-500",
+    },
   ];
+
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-6">
       <div className="mb-7 flex flex-wrap items-start justify-between gap-3">
@@ -382,17 +413,29 @@ function VerificationGuide() {
 function getWeeklyChange(applications) {
   const now = Date.now();
   const day = 24 * 60 * 60 * 1000;
+
   const inRange = (app, from, to) => {
     const t = new Date(app.appliedAt || app.appliedOn).getTime();
     return !Number.isNaN(t) && t >= from && t < to;
   };
-  const thisWeek = applications.filter((a) => inRange(a, now - 7 * day, now)).length;
-  const lastWeek = applications.filter((a) => inRange(a, now - 14 * day, now - 7 * day)).length;
+
+  const thisWeek = applications.filter((a) =>
+    inRange(a, now - 7 * day, now)
+  ).length;
+
+  const lastWeek = applications.filter((a) =>
+    inRange(a, now - 14 * day, now - 7 * day)
+  ).length;
 
   if (lastWeek === 0) {
-    return { label: thisWeek > 0 ? "New this week" : "No change", positive: thisWeek > 0 };
+    return {
+      label: thisWeek > 0 ? "New this week" : "No change",
+      positive: thisWeek > 0,
+    };
   }
+
   const pct = Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
+
   return {
     label: `${pct >= 0 ? "+" : ""}${pct}% vs last week`,
     positive: pct >= 0,
@@ -403,6 +446,10 @@ function getWeeklyChange(applications) {
 export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const location = useLocation();
   const navigate = useNavigate();
+
+  // Read dynamic company ID from employer company profile route
+  const { companyId } = useParams();
+
   const [postedJobs, setPostedJobs] = useState([]);
   const [applicants, setApplicants] = useState([]);
   const [applicationsLoading, setApplicationsLoading] = useState(true);
@@ -433,19 +480,27 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     location.pathname.length > 1 && location.pathname.endsWith("/")
       ? location.pathname.slice(0, -1)
       : location.pathname;
+
   const routeAliases = {
     "/post-job": "Post a Job",
     "/reports-complaints": "Reports & Complaints",
   };
+
+  // Detect dynamic employer company profile route
   const activeTab =
-    employerTabsByPath[normalizedPath] ||
+    (normalizedPath.startsWith("/employerdashboard/company/")
+      ? "Company Public Profile"
+      : employerTabsByPath[normalizedPath]) ||
     routeAliases[normalizedPath] ||
     initialTab;
 
   const handleNavigate = (tab) => {
     if (!tab) return;
-    if (tab === "Post a Job") setEditingJob(null); // sidebar click = empty form
+
+    if (tab === "Post a Job") setEditingJob(null);
+
     const destination = employerRoutes[tab];
+
     if (destination) {
       navigate(destination);
     }
@@ -539,29 +594,43 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
 
   useEffect(() => {
     let alive = true;
+
     const token = localStorage.getItem("careerFluxToken");
-    if (!token) return () => {
-      alive = false;
-    };
+
+    if (!token) {
+      return () => {
+        alive = false;
+      };
+    }
 
     Promise.all([
       fetch(`${API}/api/jobs/my-jobs`, {
         headers: { Authorization: `Bearer ${token}` },
       }).then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Unable to load posted jobs.");
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load posted jobs.");
+        }
+
         return data.jobs || [];
       }),
+
       fetch(`${API}/api/employer/invitations`, {
         headers: { Authorization: `Bearer ${token}` },
       }).then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Unable to load invitations.");
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load invitations.");
+        }
+
         return data.invitations || [];
       }),
     ])
       .then(([jobs, invitationRows]) => {
         if (!alive) return;
+
         setPostedJobs(jobs);
         setInvitations(invitationRows);
       })
@@ -628,10 +697,8 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     setNotice("Job details updated successfully.");
 
     // Redirect employer to My Posted Jobs after successful update
-   handleNavigate("My Posted Jobs");
+    handleNavigate("My Posted Jobs");
   };
-
-  
 
   // UPDATE APPLICATION STATUS
   const handleApplicantStatusChange = async (selectedApplicant, newStatus) => {
@@ -727,16 +794,21 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     companyProfile.companyName ||
     companyProfile.name ||
     "Employer";
+
   const openJobs = postedJobs.filter((job) =>
     job.status ? ["open", "Active", "active"].includes(job.status) : true
   ).length;
+
   const activePostedJobs = postedJobs.filter((job) =>
     ["open", "Active", "active"].includes(job.status)
   ).length;
+
   const closedPostedJobs = postedJobs.length - activePostedJobs;
+
   const acceptedInvitations = invitations.filter((invitation) =>
     ["accepted", "Accepted"].includes(invitation.status)
   ).length;
+
   const employerStats = [
     {
       title: "Total Open Jobs",
@@ -763,7 +835,8 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       icon: FolderOpen,
     },
   ];
-const verificationBadge =
+
+  const verificationBadge =
     {
       none: "Not submitted",
       pending: "In review",
@@ -778,7 +851,11 @@ const verificationBadge =
       onNavigate={handleNavigate}
       workspaceLabel="Employer Workspace"
       menuTitle="Employer Menu"
-      welcomeTitle={activeTab === "Dashboard" ? `Welcome Back, ${employerName}` : undefined}
+      welcomeTitle={
+        activeTab === "Dashboard"
+          ? `Welcome Back, ${employerName}`
+          : undefined
+      }
       welcomeSubtitle={
         activeTab === "Dashboard"
           ? "Manage jobs, applications, and candidate suggestions in one place."
@@ -832,14 +909,16 @@ const verificationBadge =
         <div className="space-y-4">
           <button
             type="button"
-            onClick={() => handleNavigate("Company Profile")}
+            onClick={() => handleNavigate("My Posted Jobs")}
             className="text-sm font-semibold text-brand-600 hover:text-brand-700"
           >
-            Back to Company Profile
+            Back to My Posted Jobs
           </button>
 
-          {companyProfile.id ? (
-            <CompanyProfile companyId={companyProfile.id} />
+          {(companyId || companyProfile.id || companyProfile._id) ? (
+            <CompanyProfile
+              companyId={companyId || companyProfile.id || companyProfile._id}
+            />
           ) : (
             <p className="py-16 text-center text-sm text-slate-500">
               Save your company profile first.
@@ -936,26 +1015,27 @@ const verificationBadge =
           <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-soft sm:p-6 xl:col-span-2">
               <SectionHeading
-  title="Applications received"
-  subtitle="Last 7 days, across all posted jobs"
->
-  {(() => {
-    const change = getWeeklyChange(applicants);
-    const Icon = change.positive ? ArrowUpRight : ArrowDownRight;
-    return (
-      <span
-        className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold ${
-          change.positive
-            ? "border-emerald-100 bg-emerald-50 text-emerald-700"
-            : "border-red-100 bg-red-50 text-red-700"
-        }`}
-      >
-        <Icon size={14} />
-        {change.label}
-      </span>
-    );
-  })()}
-</SectionHeading>
+                title="Applications received"
+                subtitle="Last 7 days, across all posted jobs"
+              >
+                {(() => {
+                  const change = getWeeklyChange(applicants);
+                  const Icon = change.positive ? ArrowUpRight : ArrowDownRight;
+
+                  return (
+                    <span
+                      className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold ${
+                        change.positive
+                          ? "border-emerald-100 bg-emerald-50 text-emerald-700"
+                          : "border-red-100 bg-red-50 text-red-700"
+                      }`}
+                    >
+                      <Icon size={14} />
+                      {change.label}
+                    </span>
+                  );
+                })()}
+              </SectionHeading>
 
               <div className="mt-5">
                 <ApplicationsChart applications={applicants} />

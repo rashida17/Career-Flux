@@ -2,29 +2,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import {
-  Search,
   X,
   Sparkles,
-  SlidersHorizontal,
-  ChevronDown,
-  CheckCircle2,
-  BadgeCheck,
-  MapPin,
-  Briefcase,
-  CalendarClock,
   Flag,
   SearchX,
   AlertTriangle,
   Loader2,
-  Banknote,
   Info,
-  Filter,
-  Compass,
 } from "lucide-react";
 
 import FormLayout from "../components/FormLayout";
-import LogoAvatar from "../components/LogoAvatar";
 import JobCard from "../components/JobCard";
+import BrowseJobsControls from "../components/jobseeker/jobs/BrowseJobsControls";
+import JobDetailsDrawer from "../components/jobseeker/jobs/JobDetailsDrawer";
+import {
+  fetchJobs,
+  fetchMyApplications,
+  getAuthToken,
+  submitApplication,
+} from "../api/jobs";
 
 import {
   MOCK_JOBS,
@@ -34,9 +30,6 @@ import {
   hasProfileData,
   daysLeft,
 } from "../features/jobs/jobMatching";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const DEFAULT_PROFILE = {
   ...BASE_MOCK_PROFILE,
@@ -54,26 +47,11 @@ const REPORT_REASONS = [
   "Other",
 ];
 
-const controlCls =
-  "h-10 w-full rounded-lg bg-white text-sm font-medium text-slate-800 outline-none ring-1 ring-inset ring-slate-200 transition placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-brand-500";
-
 const primaryBtn =
   "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 
 const ghostBtn =
   "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
-
-const MATCH_STYLE = {
-  Strong: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  Medium: "bg-amber-50 text-amber-800 ring-amber-200",
-  Weak: "bg-slate-100 text-slate-700 ring-slate-200",
-};
-
-const getAuthToken = () =>
-  localStorage.getItem("careerFluxToken") ||
-  sessionStorage.getItem("careerFluxToken") ||
-  localStorage.getItem("token") ||
-  sessionStorage.getItem("token");
 
 function parseExperienceMin(exp = "") {
   if (/fresh|0-1|entry/i.test(exp)) return 0;
@@ -138,28 +116,6 @@ function normalizeJob(j) {
   };
 }
 
-function Pill({ className = "", icon: Icon, children, title }) {
-  return (
-    <span
-      title={title}
-      className={`inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold ring-1 ring-inset ${className}`}
-    >
-      {Icon && <Icon size={12} aria-hidden="true" />}
-      {children}
-    </span>
-  );
-}
-
-const MatchPill = ({ label }) => (
-  <Pill
-    className={MATCH_STYLE[label] || MATCH_STYLE.Weak}
-    icon={Sparkles}
-    title="Match with your profile"
-  >
-    {label} match
-  </Pill>
-);
-
 function Modal({ open, onClose, children }) {
   useEffect(() => {
     if (!open) return;
@@ -194,307 +150,6 @@ function Modal({ open, onClose, children }) {
 
         {children}
       </div>
-    </div>
-  );
-}
-
-const closesText = (job) => {
-  const d = daysLeft(job);
-
-  return d <= 0
-    ? "Closes today"
-    : d === 1
-      ? "Closes tomorrow"
-      : `Closes in ${d} days`;
-};
-
-/* ================= JOB DETAILS DRAWER ================= */
-
-function Section({ title, children }) {
-  return (
-    <section className="border-t border-slate-100 py-5 first:border-t-0 first:pt-0">
-      <h3 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-500">
-        {title}
-      </h3>
-
-      {children}
-    </section>
-  );
-}
-
-function JobDrawer({
-  job,
-  m,
-  applied,
-  applying,
-  reason,
-  aiWritten,
-  profileReady,
-  onClose,
-  onApply,
-  onReport,
-  onNavigate,
-}) {
-  const closeRef = useRef(null);
-
-  useEffect(() => {
-    if (!job) return;
-
-    closeRef.current?.focus();
-
-    const onKey = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-
-    window.addEventListener("keydown", onKey);
-
-    return () => window.removeEventListener("keydown", onKey);
-  }, [job, onClose]);
-
-  if (!job) return null;
-
-  const d = daysLeft(job);
-  const req = job.requiredSkills || [];
-  const pct = req.length
-    ? Math.round((m.matched.length / req.length) * 100)
-    : 0;
-
-  return (
-    <div
-      className="fixed inset-0 z-50"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${job.title} details`}
-    >
-      <button
-        type="button"
-        aria-label="Close details"
-        onClick={onClose}
-        tabIndex={-1}
-        className="absolute inset-0 bg-slate-900/40"
-      />
-
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-lg flex-col bg-white shadow-floating">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-6">
-          <div className="flex min-w-0 items-start gap-3">
-            <LogoAvatar job={job} />
-
-            <div className="min-w-0">
-              <h2 className="text-lg font-extrabold leading-tight text-slate-900">
-                {job.title}
-              </h2>
-
-              <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-slate-500">
-                {job.company}
-
-                {job.verified && (
-                  <BadgeCheck
-                    size={15}
-                    className="text-emerald-600"
-                    aria-label="Verified company"
-                  />
-                )}
-
-                <span aria-hidden="true">·</span>
-                {job.industry}
-              </p>
-
-              <div className="mt-2 flex flex-wrap gap-2">
-                {profileReady && <MatchPill label={m.label} />}
-
-                {applied && (
-                  <Pill
-                    className="bg-emerald-50 text-emerald-800 ring-emerald-200"
-                    icon={CheckCircle2}
-                  >
-                    Applied
-                  </Pill>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="shrink-0 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-6">
-          <Section title="Overview">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              {[
-                [MapPin, "Location", `${job.location} · ${job.mode}`],
-                [Briefcase, "Experience", job.experience],
-                [Banknote, "Salary", job.salary],
-                [
-                  CalendarClock,
-                  "Deadline",
-                  d <= 0 ? "Closes today" : closesText(job),
-                ],
-              ].map(([Icon, label, value]) => (
-                <div key={label}>
-                  <dt className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <Icon size={12} />
-                    {label}
-                  </dt>
-
-                  <dd className="mt-0.5 font-semibold text-slate-900">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </Section>
-
-          <Section title="About the job">
-            <p className="text-sm leading-relaxed text-slate-600">
-              {job.description}
-            </p>
-          </Section>
-
-          <Section title="Your skill match">
-            {!profileReady ? (
-              <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-                Add your skills and a target role to see how well you match.
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.("My Skills")}
-                  className="ml-1 font-bold text-brand-700 hover:underline"
-                >
-                  Go to My Skills
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-slate-900">
-                    {m.matched.length} of {req.length} skills
-                  </p>
-
-                  <p className="text-xs font-medium text-slate-500">{pct}%</p>
-                </div>
-
-                <div
-                  className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"
-                  role="progressbar"
-                  aria-valuenow={pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="Skill match"
-                >
-                  <div
-                    className="h-full rounded-full bg-brand-500 transition-all duration-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-
-                <p className="mt-3 text-xs leading-relaxed text-slate-600">
-                  {aiWritten && (
-                    <Sparkles
-                      size={11}
-                      className="mr-1 inline text-brand-500"
-                    />
-                  )}
-
-                  {reason}
-
-                  {aiWritten && (
-                    <span className="ml-1 text-slate-500">(AI estimate)</span>
-                  )}
-                </p>
-
-                {m.matched.length > 0 && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {m.matched.map((s) => (
-                      <Pill
-                        key={s}
-                        className="bg-emerald-50 text-emerald-800 ring-emerald-200"
-                        icon={
-                          m.verifiedMatched.includes(s)
-                            ? BadgeCheck
-                            : CheckCircle2
-                        }
-                        title={
-                          m.verifiedMatched.includes(s)
-                            ? "Verified with proof"
-                            : "In your skills"
-                        }
-                      >
-                        {s}
-                      </Pill>
-                    ))}
-                  </div>
-                )}
-
-                {m.missing.length > 0 && (
-                  <ul className="mt-3">
-                    {m.missing.map((s) => (
-                      <li
-                        key={s}
-                        className="flex items-center justify-between gap-3 border-b border-slate-100 py-2.5 last:border-b-0"
-                      >
-                        <span className="text-sm font-semibold text-slate-900">
-                          {s}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onNavigate?.("Career Roadmap", {
-                              focusSkills: [s],
-                            })
-                          }
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-100"
-                        >
-                          <Compass size={13} />
-                          Roadmap
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-          </Section>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => onReport(job)}
-            className={ghostBtn}
-          >
-            <Flag size={14} />
-            Report company
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onApply(job)}
-            disabled={applied || applying || d < 0}
-            className={primaryBtn}
-          >
-            {applying ? (
-              <>
-                <Loader2 size={15} className="animate-spin" />
-                Applying...
-              </>
-            ) : applied ? (
-              "Applied"
-            ) : d < 0 ? (
-              "Closed"
-            ) : (
-              "Apply now"
-            )}
-          </button>
-        </div>
-      </aside>
     </div>
   );
 }
@@ -566,14 +221,7 @@ export default function BrowseJobs({
 
     try {
       const token = getAuthToken();
-
-      const res = await fetch(`${API_BASE_URL}/api/jobs`, {
-        headers: token
-          ? { Authorization: `Bearer ${token}` }
-          : {},
-      });
-
-      const data = await res.json();
+      const { res, data } = await fetchJobs(token);
 
       if (!res.ok) {
         throw new Error(data.message || "Failed to load jobs");
@@ -621,16 +269,7 @@ export default function BrowseJobs({
       setApplicationsLoading(true);
 
       try {
-        const res = await fetch(
-          `${API_BASE_URL}/api/applications/my`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        const data = await res.json();
+        const { res, data } = await fetchMyApplications(token);
 
         if (!res.ok) {
           throw new Error(
@@ -847,18 +486,7 @@ export default function BrowseJobs({
     try {
       setApplyingId(jobId);
 
-      const res = await fetch(`${API_BASE_URL}/api/applications`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          jobId,
-        }),
-      });
-
-      const data = await res.json();
+      const { res, data } = await submitApplication(jobId, token);
 
       if (!res.ok) {
         if (res.status === 409) {
@@ -997,203 +625,27 @@ export default function BrowseJobs({
             </p>
           </div>
 
-          {/* Search */}
-          <form
-            onSubmit={(e) => e.preventDefault()}
-            className="mx-auto w-full max-w-xl"
-          >
-            <div className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
-              <div className="flex min-w-0 flex-1 items-center rounded-xl border border-stone-200 bg-stone-50/50 px-4 py-2.5 transition focus-within:border-brand-500 focus-within:bg-white">
-                <Search
-                  size={16}
-                  className="mr-3 shrink-0 text-slate-400"
-                />
-
-                <input
-                  id="job-search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Job title, skills, or company name..."
-                  className="w-full min-w-0 bg-transparent text-xs font-semibold text-slate-800 outline-none placeholder:text-slate-400"
-                />
-
-                {query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    aria-label="Clear search"
-                    className="ml-2 shrink-0 rounded-md p-1 text-stone-400 hover:bg-stone-200 hover:text-slate-700"
-                  >
-                    <X size={16} />
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="submit"
-                title="Search jobs"
-                aria-label="Search jobs"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-xs transition hover:bg-brand-600"
-              >
-                <Search size={16} />
-              </button>
-            </div>
-          </form>
-
-          {/* Modes and Filters */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-bold text-brand-500">
-                <Filter size={14} />
-                View Mode:
-              </span>
-
-              {[
-                ["all", "All jobs", null],
-                ["ai", "AI recommended", Sparkles],
-              ].map(([key, label, Icon]) => {
-                const isActive = mode === key;
-
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => switchMode(key)}
-                    className={`inline-flex items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-xs font-semibold transition-all ${
-                      isActive
-                        ? "border-brand-500 bg-brand-50 text-brand-700 shadow-xs"
-                        : "border-stone-200 bg-stone-50/50 text-slate-700 hover:border-stone-300 hover:bg-white"
-                    }`}
-                  >
-                    {Icon && <Icon size={14} />}
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-                aria-label="Sort jobs"
-                className="h-9 cursor-pointer appearance-none rounded-xl border border-stone-200 bg-stone-50 px-3 pr-8 text-xs font-semibold text-stone-700 outline-none transition hover:bg-stone-100"
-              >
-                <option value="newest">Newest</option>
-                <option value="closing">Closing soon</option>
-                {aiMode && <option value="match">Best match</option>}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => setShowFilters((v) => !v)}
-                aria-expanded={showFilters}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-2xl border border-stone-200 bg-stone-50/50 px-3.5 text-xs font-semibold text-slate-700 transition hover:border-stone-300 hover:bg-white"
-              >
-                <SlidersHorizontal size={14} />
-                Filters
-                {activeChips.length > 0 && (
-                  <span className="rounded-full bg-brand-500 px-1.5 text-[10px] font-bold text-white">
-                    {activeChips.length}
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Filter Controls */}
-          {showFilters && (
-            <div className="grid max-w-5xl grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
-              {[
-                [
-                  "location",
-                  "Location",
-                  [
-                    ["", "All locations"],
-                    ...options.locations.map((l) => [l, l]),
-                  ],
-                ],
-                [
-                  "experience",
-                  "Experience",
-                  [
-                    ["", "Any experience"],
-                    ["entry", "Entry level (0-1 yr)"],
-                    ["mid", "Mid level (1-3 yrs)"],
-                    ["senior", "Senior (3+ yrs)"],
-                  ],
-                ],
-                [
-                  "industry",
-                  "Industry",
-                  [
-                    ["", "All industries"],
-                    ...options.industries.map((i) => [i, i]),
-                  ],
-                ],
-              ].map(([key, label, opts]) => (
-                <div key={key} className="relative">
-                  <label htmlFor={`f-${key}`} className="sr-only">
-                    {label}
-                  </label>
-
-                  <select
-                    id={`f-${key}`}
-                    value={filters[key]}
-                    onChange={(e) =>
-                      setFilters((f) => ({
-                        ...f,
-                        [key]: e.target.value,
-                      }))
-                    }
-                    className={`${controlCls} cursor-pointer appearance-none pl-3 pr-9`}
-                  >
-                    {opts.map(([v, l]) => (
-                      <option key={v} value={v}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Active Filters */}
-          {activeChips.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {activeChips.map((chip) => (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() =>
-                    setFilters((f) => ({
-                      ...f,
-                      [chip.key]: "",
-                    }))
-                  }
-                  className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700"
-                >
-                  {chip.label}
-                  <X size={12} />
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={clearAll}
-                className="text-xs font-semibold text-slate-500 hover:text-brand-600"
-              >
-                Clear all
-              </button>
-            </div>
-          )}
+          <BrowseJobsControls
+            query={query}
+            onQueryChange={setQuery}
+            mode={mode}
+            onModeChange={switchMode}
+            sort={sort}
+            onSortChange={setSort}
+            aiMode={aiMode}
+            showFilters={showFilters}
+            onToggleFilters={() => setShowFilters((value) => !value)}
+            activeChips={activeChips}
+            options={options}
+            filters={filters}
+            onFilterChange={(key, value) =>
+              setFilters((current) => ({ ...current, [key]: value }))
+            }
+            onClearFilter={(key) =>
+              setFilters((current) => ({ ...current, [key]: "" }))
+            }
+            onClearAll={clearAll}
+          />
         </section>
 
         {/* ================= AI NOTICES ================= */}
@@ -1421,7 +873,7 @@ export default function BrowseJobs({
 
       {/* ================= JOB DETAILS DRAWER ================= */}
 
-      <JobDrawer
+      <JobDetailsDrawer
         job={open?.job}
         m={open?.m}
         applied={open ? applied.has(String(open.job.id)) : false}
@@ -1440,6 +892,8 @@ export default function BrowseJobs({
         onApply={apply}
         onReport={setReportFor}
         onNavigate={onNavigate}
+        primaryButtonClass={primaryBtn}
+        ghostButtonClass={ghostBtn}
       />
 
       {/* ================= REPORT MODAL ================= */}

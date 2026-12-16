@@ -60,6 +60,7 @@ export async function createJob(req, res) {
       ...job.toObject(),
       companyName: company?.companyName || req.user.name || "",
       companyLogo: company?.logo || "",
+      companyId: company?._id?.toString() || "",
     };
 
     return res.status(201).json({
@@ -107,6 +108,7 @@ export async function getMyJobs(req, res) {
       ...job.toObject(),
       companyName: company?.companyName || req.user.name || "",
       companyLogo: company?.logo || "",
+      companyId: company?._id?.toString() || "",
     }));
 
     return res.status(200).json({

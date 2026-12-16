@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -10,7 +9,7 @@ import {
 } from "lucide-react";
 import JobCard from "./JobCard";
 import Dropdown from "./Dropdown";
-import JobDetailsModal from "./JobDetailsModal";
+import { JobDetailsPopup } from "../pages/MyPostedJobs";
 import {
   categoryKeywords,
   TYPE_LABELS,
@@ -34,7 +33,7 @@ const getSalaryAmount = (salary) => {
   return numbers.length ? Math.max(...numbers) : 0;
 };
 
-// Convert database job into the format used by shared JobCard and modal.
+// Convert database job into the format used by shared JobCard and popup.
 const formatJob = (job) => {
   const skills = Array.isArray(job.skills) ? job.skills : [];
 
@@ -59,8 +58,6 @@ const formatJob = (job) => {
     skills,
     salary: job.salary || "",
     postedDaysAgo,
-
-    // Fields used by the existing JobDetailsModal
     about: job.description || "",
     requirements: skills,
   };
@@ -121,7 +118,6 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
   const [sortBy, setSortBy] = useState("newest");
   const [activeFilter, setActiveFilter] = useState("All Jobs");
   const [selectedJob, setSelectedJob] = useState(null);
-  const [savedJobs, setSavedJobs] = useState([]);
 
   // Fetch all open jobs from the database.
   useEffect(() => {
@@ -168,17 +164,10 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
   const openJob = (job) => setSelectedJob(job);
   const closeJob = useCallback(() => setSelectedJob(null), []);
 
+  // Apply action will be connected to login/application flow next.
   const handleApply = (job) => {
     alert(
-      `Apply for: ${job.title}\n\nConnect this button to your application form or login page.`
-    );
-  };
-
-  const handleToggleSave = (jobId) => {
-    setSavedJobs((previous) =>
-      previous.includes(jobId)
-        ? previous.filter((id) => id !== jobId)
-        : [...previous, jobId]
+      `Apply for: ${job.title}\n\nLogin and application functionality will be connected next.`
     );
   };
 
@@ -259,6 +248,7 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
             >
               Latest jobs
             </h2>
+
             <p className="mt-1.5 max-w-xl text-sm leading-6 text-stone-500">
               Fresh roles where your skills can make a difference.
             </p>
@@ -360,8 +350,6 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
                 <JobCard
                   job={job}
                   onView={openJob}
-                  isSaved={savedJobs.includes(job.id)}
-                  onToggleSave={handleToggleSave}
                 />
               </li>
             ))}
@@ -383,12 +371,11 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
         </div>
       </div>
 
-      {/* Job details popup */}
+      {/* Reused Employer Job Details Popup */}
       {selectedJob && (
-        <JobDetailsModal
+        <JobDetailsPopup
           job={selectedJob}
-          isSaved={savedJobs.includes(selectedJob.id)}
-          onToggleSave={handleToggleSave}
+          mode="home"
           onApply={handleApply}
           onClose={closeJob}
         />

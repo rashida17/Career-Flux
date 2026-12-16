@@ -2,7 +2,6 @@ import {
   ArrowRight,
   Banknote,
   Briefcase,
-  Bookmark,
   Clock,
   MapPin,
 } from "lucide-react";
@@ -26,31 +25,44 @@ const badgeStyles = {
 export default function JobCard({
   job,
   company,
-  isSaved = false,
-  onToggleSave,
   onView,
   variant = "seeker",
   status,
 }) {
   const navigate = useNavigate();
+
   const companyInfo = company ?? {
     name: job.company,
     logoUrl: job.logoUrl,
   };
+
   const companyId =
     companyInfo.id ||
     companyInfo._id ||
     companyInfo.companyId ||
     job.companyId ||
     job.company_id ||
-    job.companyProfileId ||
-    job.employer_id;
-  const openCompanyProfile = (event) => {
-    event?.stopPropagation();
-    if (companyId) {
-      navigate(`/company/${encodeURIComponent(companyId)}`);
-    }
+    job.companyProfileId;
+
+  // Open company profile without triggering job details
+const openCompanyProfile = (event) => {
+  event.stopPropagation();
+
+  if (companyId) {
+    const profilePath =
+      variant === "employer"
+        ? `/employerdashboard/company/${encodeURIComponent(companyId)}`
+        : `/company/${encodeURIComponent(companyId)}`;
+
+    navigate(profilePath);
+  }
+};
+
+  // Open job details popup
+  const openJobDetails = () => {
+    onView?.(job);
   };
+
   const badges = job.badges ?? [
     ...(getStatusBadge(job)
       ? [
@@ -65,16 +77,23 @@ export default function JobCard({
       : []),
     ...(job.workMode ? [{ label: job.workMode, tone: "blue" }] : []),
   ];
+
   const salaryLabel =
-  job.salary && typeof job.salary === "object"
-    ? formatSalary(job.salary) || "Not specified"
-    : job.salary || "Not specified";
+    job.salary && typeof job.salary === "object"
+      ? formatSalary(job.salary) || "Not specified"
+      : job.salary || "Not specified";
+
   const postedLabel =
     job.posted ??
-    (job.postedDaysAgo != null ? formatPosted(job.postedDaysAgo) : "Recently");
+    (job.postedDaysAgo != null
+      ? formatPosted(job.postedDaysAgo)
+      : "Recently");
 
   return (
-    <div className="group flex h-full min-h-[244px] w-full min-w-0 cursor-pointer flex-col justify-between gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-500/40 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-100">
+    <div
+      onClick={openJobDetails}
+      className="group flex h-full min-h-[244px] w-full min-w-0 cursor-pointer flex-col justify-between gap-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:border-brand-500/40 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-100"
+    >
       <div className="space-y-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -90,10 +109,12 @@ export default function JobCard({
               className="h-11 w-11 shrink-0 rounded-xl border border-brand-100"
             />
           </button>
+
           <div className="min-w-0 space-y-0.5">
             <h4 className="truncate text-sm font-bold text-slate-900 transition group-hover:text-brand-500">
               {job.title}
             </h4>
+
             <button
               type="button"
               onClick={openCompanyProfile}
@@ -123,11 +144,13 @@ export default function JobCard({
             <Banknote size={15} className="shrink-0 text-brand-500" />
             <span>{salaryLabel}</span>
           </div>
+
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
             <span className="flex items-center gap-1.5">
               <Briefcase size={12} className="shrink-0 text-slate-400" />
               {job.level ?? job.experience}
             </span>
+
             <span className="flex items-center gap-1.5">
               <Clock size={12} className="shrink-0 text-slate-400" />
               {postedLabel}
@@ -167,36 +190,18 @@ export default function JobCard({
             <MapPin size={12} className="shrink-0 text-brand-500" />
             <span className="truncate">{job.location}</span>
           </span>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {onToggleSave && (
-              <button
-                type="button"
-                aria-label={isSaved ? "Remove saved job" : "Save job"}
-                aria-pressed={isSaved}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleSave(job.id);
-                }}
-                className="flex h-8 w-8 items-center justify-center rounded-xl text-slate-500 transition hover:bg-brand-50 hover:text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500"
-              >
-                <Bookmark
-                  size={15}
-                  className={isSaved ? "fill-brand-500 text-brand-500" : ""}
-                />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onView?.(job);
-              }}
-              className="inline-flex items-center gap-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
-            >
-              <span>View</span>
-              <ArrowRight size={12} />
-            </button>
-          </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onView?.(job);
+            }}
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
+          >
+            <span>View</span>
+            <ArrowRight size={12} />
+          </button>
         </div>
       )}
     </div>
