@@ -1,148 +1,55 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   Mail,
-  UserRound,
-  Code2,
+  Phone,
   MapPin,
-  GraduationCap,
-  Briefcase,
-  BadgeCheck,
-  Award,
-  Folder,
   ExternalLink,
-  Calendar,
   Pencil,
   Download,
-  FileText,
-  Eye,
 } from "lucide-react";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const GIRL_PROFILE_PHOTO =
-  "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=500&q=80";
-
-const MOCK_PROFILE = {
-  full_name: "Ayesha Khan",
-  photo: GIRL_PROFILE_PHOTO,
-  email: "ayesha@gmail.com",
-  location: "Lahore, Pakistan",
+const EMPTY_PROFILE = {
+  full_name: "",
+  photo: "",
+  email: "",
+  phone_code: "",
+  phone_number: "",
+  country: "",
+  city: "",
+  location: "",
+  address: "",
+  target_role: "",
   is_fresher: false,
-  bio: "Full-stack developer focused on building fast, accessible web apps and turning real projects into measurable impact.",
-  skills: [
-    {
-      _id: "s1",
-      skill_name: "React",
-      proficiency_level: "Advanced",
-      evidence: [
-        {
-          _id: "e1",
-          evidence_title: "Portfolio Website",
-          evidence_type: "Project",
-          description: "Personal portfolio built with React and Tailwind.",
-          proof_link: "https://example.com",
-          file_name: "example.com",
-        },
-      ],
-    },
-    {
-      _id: "s2",
-      skill_name: "Node.js",
-      proficiency_level: "Intermediate",
-      evidence: [
-        {
-          _id: "e2",
-          evidence_title: "Node.js Certification",
-          evidence_type: "Certificate",
-          description: "Completed an online Node.js course.",
-          proof_link: "https://example.com/cert",
-          file_name: "node-cert.pdf",
-        },
-      ],
-    },
-    {
-      _id: "s3",
-      skill_name: "MongoDB",
-      proficiency_level: "Beginner",
-      evidence: [],
-    },
-  ],
-  experience: [
-    {
-      _id: "x1",
-      title: "Frontend Developer",
-      company: "TechSoft",
-      startYear: 2023,
-      endYear: null,
-      current: true,
-    },
-  ],
-  education: [
-    {
-      _id: "d1",
-      degree: "BS Computer Science",
-      institute: "FAST NUCES",
-      startYear: 2019,
-      endYear: 2023,
-      current: false,
-    },
-  ],
+  bio: "",
+  skills: [],
+  experience: [],
+  education: [],
 };
+
+const MONTHS_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 const getAuthToken = () =>
   localStorage.getItem("careerFluxToken") ||
   sessionStorage.getItem("careerFluxToken") ||
   localStorage.getItem("token") ||
   sessionStorage.getItem("token");
-
-function loadSavedProfileData() {
-  if (typeof window === "undefined") return MOCK_PROFILE;
-  try {
-    let merged = { ...MOCK_PROFILE };
-    for (const key of [
-      "careerflux_jobseeker_profile",
-      "jobSeekerProfile",
-      "jobseekerProfile",
-    ]) {
-      const raw = window.localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        merged = { ...merged, ...parsed };
-      }
-    }
-    for (const key of [
-      "careerflux_jobseeker_skills",
-      "jobSeekerSkills",
-      "jobseekerSkills",
-    ]) {
-      const raw = window.localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        merged.skills = parsed;
-      } else if (Array.isArray(parsed?.skills) && parsed.skills.length > 0) {
-        merged.skills = parsed.skills;
-      }
-    }
-    return merged;
-  } catch {
-    return MOCK_PROFILE;
-  }
-}
-
-function getInitials(name = "") {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() || "")
-      .join("") || "AK"
-  );
-}
 
 function canOpenProofLink(link) {
   if (!link) return false;
@@ -201,213 +108,598 @@ function openProof(ev) {
   return { ok: false, message: "Unsupported proof link format." };
 }
 
-function formatPeriod(startYear, endYear, current) {
-  if (!startYear && !endYear && !current) return "";
-  const endLabel = current ? "Present" : endYear || "N/A";
-  return `${startYear || ""} – ${endLabel}`.trim();
+/* "2021-03-01" -> "Mar 2021" */
+function formatMonthYear(iso) {
+  if (!iso) return "";
+  const [year, month] = String(iso).split("-");
+  if (!year) return "";
+  const idx = Number(month) - 1;
+  return idx >= 0 && idx < 12 ? `${MONTHS_SHORT[idx]} ${year}` : year;
 }
 
-function buildStandaloneAtsHtml(title, bodyHtml) {
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <title>${title}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-      @page { size: A4; margin: 12mm 14mm; }
-      body {
-        font-family: "Plus Jakarta Sans", Inter, sans-serif;
-        background: #ffffff;
-        color: #1c1917;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-    </style>
-  </head>
-  <body>
-    <div style="max-width: 780px; margin: 0 auto;">
-      ${bodyHtml}
-    </div>
-    <script>
-      window.onload = function () {
-        setTimeout(function () {
-          window.focus();
-          window.print();
-        }, 350);
-      };
-    </script>
-  </body>
-</html>`;
+/* Works with the new date fields and with old year-only data */
+function formatPeriod(item = {}) {
+  const start = item.startDate
+    ? formatMonthYear(item.startDate)
+    : item.startYear || "";
+  const end = item.current
+    ? "Present"
+    : item.endDate
+    ? formatMonthYear(item.endDate)
+    : item.endYear || "";
+
+  if (!start && !end) return "";
+  return `${start} – ${end || "N/A"}`.trim();
 }
 
-function AtsCvDocument({
+function getLocationText(profile) {
+  return [profile.city || profile.location, profile.country]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function getPhoneText(profile) {
+  if (!profile.phone_number) return "";
+  return `${profile.phone_code || ""} ${profile.phone_number}`.trim();
+}
+
+function toBullets(text = "") {
+  return String(text)
+    .split(/\n+/)
+    .map((line) => line.replace(/^[•\-*\s]+/, "").trim())
+    .filter(Boolean);
+}
+
+/* ====================================================================== */
+/*  PROFILE VIEW  (sidebar + resume column, terracotta theme)              */
+/*  Only shows what the person entered. Sections with no data are hidden.  */
+/* ====================================================================== */
+
+function SidebarHeading({ children }) {
+  return (
+    <h2 className="mb-3 border-b border-[#c84b31]/40 pb-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-[#942e1a]">
+      {children}
+    </h2>
+  );
+}
+
+function MainHeading({ children }) {
+  return (
+    <h2 className="mb-4 border-b-2 border-[#c84b31] pb-1.5 text-sm font-extrabold uppercase tracking-[0.16em] text-stone-900">
+      {children}
+    </h2>
+  );
+}
+
+function ProfileView({
   profile,
   skills,
   experience,
   education,
-  evidenceItems,
-  sheetRef,
+  certifications,
+  projects,
   onOpenProof,
 }) {
+  const [imgError, setImgError] = useState(false);
+
+  const hasPhoto = Boolean(profile.photo) && !imgError;
+
+  const contactItems = [
+    { icon: Phone, text: getPhoneText(profile) },
+    { icon: Mail, text: profile.email },
+    {
+      icon: MapPin,
+      text: [profile.address, getLocationText(profile)]
+        .filter(Boolean)
+        .join(", "),
+    },
+  ].filter((item) => item.text);
+
+  const hasEducation = education.some((e) => e.institute || e.degree);
+  const hasExperience = experience.some((e) => e.title || e.company);
+
+  const hasSidebarContent =
+    hasPhoto ||
+    contactItems.length > 0 ||
+    skills.length > 0 ||
+    hasEducation ||
+    certifications.length > 0;
+
+  const isEmpty =
+    !hasSidebarContent &&
+    !profile.full_name &&
+    !profile.target_role &&
+    !profile.bio &&
+    !hasExperience &&
+    projects.length === 0;
+
+  if (isEmpty) {
+    return (
+      <div
+        className="rounded-3xl border border-stone-200/90 bg-white p-10 text-center shadow-2xs"
+      >
+        <p className="text-sm font-semibold text-stone-700">
+          Your profile is empty.
+        </p>
+        <p className="mt-1 text-xs text-stone-500">
+          Click Edit Profile to add your details and they will appear here.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div
-      ref={sheetRef}
-      style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
-      className="mx-auto w-full max-w-[820px] rounded-2xl border border-stone-200 bg-white px-6 py-8 text-stone-900 shadow-2xs sm:px-10 sm:py-9"
+      className="overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-2xs"
     >
-      <header className="border-b-2 border-[#c84b31] pb-4 text-center">
-        <h1 className="text-2xl font-extrabold uppercase tracking-[0.05em] text-stone-950">
-          {profile.full_name || "Candidate Name"}
-        </h1>
+      <div
+        className={`grid grid-cols-1 ${
+          hasSidebarContent ? "md:grid-cols-[17rem_1fr]" : ""
+        }`}
+      >
+        {/* ---------------- Sidebar ---------------- */}
+        {hasSidebarContent && (
+          <aside className="bg-[#fdf4f2]">
+            {hasPhoto && (
+              <img
+                src={profile.photo}
+                alt={profile.full_name || "Profile photo"}
+                onError={() => setImgError(true)}
+                className="aspect-[4/5] w-full object-cover object-top"
+              />
+            )}
 
-        <p className="mt-1.5 text-xs font-medium text-stone-600">
-          {[profile.email, profile.location].filter(Boolean).join("  |  ")}
-        </p>
-      </header>
+            <div
+              className={`space-y-7 px-6 pb-9 ${hasPhoto ? "pt-7" : "pt-9"}`}
+            >
+              {contactItems.length > 0 && (
+                <section>
+                  <ul className="space-y-2.5 text-xs font-medium text-stone-800">
+                    {contactItems.map(({ icon: Icon, text }) => (
+                      <li key={text} className="flex items-start gap-2.5">
+                        <Icon
+                          size={14}
+                          className="mt-0.5 shrink-0 text-[#c84b31]"
+                        />
+                        <span className="break-words">{text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
-      <section className="mt-5">
-        <h2 className="border-l-3 border-[#c84b31] bg-[#fdf4f2] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#942e1a]">
-          Summary
-        </h2>
-        <p className="mt-2.5 px-1 text-[13px] leading-relaxed text-stone-800">
-          {profile.bio ||
-            "Motivated professional focused on delivering practical results."}
-        </p>
-      </section>
+              {hasEducation && (
+                <section>
+                  <SidebarHeading>Education</SidebarHeading>
+                  <div className="space-y-4">
+                    {education
+                      .filter((edu) => edu.institute || edu.degree)
+                      .map((edu, idx) => (
+                        <div key={edu._id || idx}>
+                          {formatPeriod(edu) && (
+                            <p className="text-[11px] font-semibold text-stone-500">
+                              {formatPeriod(edu)}
+                            </p>
+                          )}
+                          {edu.institute && (
+                            <p className="text-xs font-bold text-stone-900">
+                              {edu.institute}
+                            </p>
+                          )}
+                          {edu.degree && (
+                            <p className="text-xs text-stone-700">
+                              {edu.degree}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              )}
 
-      <section className="mt-5">
-        <h2 className="border-l-3 border-[#c84b31] bg-[#fdf4f2] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#942e1a]">
-          Work Experience
-        </h2>
-        {experience.length > 0 ? (
-          <div className="mt-3 space-y-3 px-1">
-            {experience.map((exp, idx) => (
-              <div key={exp._id || idx}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-[13.5px] font-bold text-stone-950">
-                    {exp.title}
-                    {exp.company ? (
-                      <span className="font-semibold text-stone-700">
-                        , {exp.company}
-                      </span>
-                    ) : null}
-                  </p>
-                  <span className="text-xs font-semibold text-stone-600">
-                    {formatPeriod(exp.startYear, exp.endYear, exp.current)}
-                  </span>
-                </div>
-                {exp.description && (
-                  <p className="mt-1 text-xs leading-relaxed text-stone-700">
-                    {exp.description}
+              {skills.length > 0 && (
+                <section>
+                  <SidebarHeading>Skills</SidebarHeading>
+                  <ul className="space-y-1.5 text-xs font-medium text-stone-800">
+                    {skills.map((skill, idx) => (
+                      <li
+                        key={skill._id || skill.skill_name || idx}
+                        className="flex items-start gap-2.5"
+                      >
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#c84b31]" />
+                        {skill.skill_name}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {certifications.length > 0 && (
+                <section>
+                  <SidebarHeading>Certifications</SidebarHeading>
+                  <ul className="space-y-2 text-xs text-stone-800">
+                    {certifications.map((ev, idx) => (
+                      <li
+                        key={ev._id || idx}
+                        className="flex items-start gap-2.5"
+                      >
+                        <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#c84b31]" />
+                        <span className="leading-snug">
+                          {ev.evidence_title}
+                          {canOpenProofLink(ev.proof_link) && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenProof(ev)}
+                              aria-label={`Open ${ev.evidence_title}`}
+                              className="ml-1.5 inline-flex cursor-pointer align-middle text-[#c84b31] hover:text-[#942e1a]"
+                            >
+                              <ExternalLink size={11} />
+                            </button>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* ---------------- Main column ---------------- */}
+        <div className="min-w-0 px-6 py-9 md:px-10">
+          {(profile.full_name || profile.target_role) && (
+            <header className="mb-8">
+              {profile.full_name && (
+                <h1 className="text-4xl font-extrabold uppercase leading-[1.05] tracking-tight text-stone-950 sm:text-5xl">
+                  {profile.full_name}
+                </h1>
+              )}
+              {profile.target_role && (
+                <p className="mt-2 text-lg font-semibold text-[#c84b31]">
+                  {profile.target_role}
+                </p>
+              )}
+            </header>
+          )}
+
+          <div className="space-y-8">
+            {profile.bio && (
+              <section>
+                <MainHeading>Professional Summary</MainHeading>
+                <p className="text-[13px] leading-relaxed text-stone-700">
+                  {profile.bio}
+                </p>
+              </section>
+            )}
+
+            {(hasExperience || profile.is_fresher) && (
+              <section>
+                <MainHeading>Work Experience</MainHeading>
+
+                {hasExperience ? (
+                  <div className="space-y-5">
+                    {experience
+                      .filter((exp) => exp.title || exp.company)
+                      .map((exp, idx) => (
+                        <div key={exp._id || idx}>
+                          {[formatPeriod(exp), exp.company].some(Boolean) && (
+                            <p className="text-[11px] font-semibold text-stone-500">
+                              {[formatPeriod(exp), exp.company]
+                                .filter(Boolean)
+                                .join("  |  ")}
+                            </p>
+                          )}
+                          {exp.title && (
+                            <p className="text-sm font-extrabold text-stone-900">
+                              {exp.title}
+                            </p>
+                          )}
+                          {toBullets(exp.description).length > 0 && (
+                            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-stone-700">
+                              {toBullets(exp.description).map((line, i) => (
+                                <li key={i}>{line}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-stone-600">
+                    Fresher / early-career candidate.
                   </p>
                 )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2.5 px-1 text-[13px] text-stone-700">
-            {profile.is_fresher
-              ? "Fresher / Early-Career Candidate"
-              : "No work experience listed."}
-          </p>
-        )}
-      </section>
+              </section>
+            )}
 
-      <section className="mt-5">
-        <h2 className="border-l-3 border-[#c84b31] bg-[#fdf4f2] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#942e1a]">
-          Education
-        </h2>
-        {education.length > 0 ? (
-          <div className="mt-3 space-y-2.5 px-1">
-            {education.map((edu, idx) => (
-              <div key={edu._id || idx}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-[13.5px] font-bold text-stone-950">
-                    {edu.degree}
-                  </p>
-                  <span className="text-xs font-semibold text-stone-600">
-                    {formatPeriod(edu.startYear, edu.endYear, edu.current)}
-                  </span>
+            {projects.length > 0 && (
+              <section>
+                <MainHeading>Projects</MainHeading>
+                <div className="space-y-4">
+                  {projects.map((ev, idx) => (
+                    <div key={ev._id || idx}>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <p className="text-sm font-extrabold text-stone-900">
+                          {ev.evidence_title}
+                        </p>
+                        {ev.skillName && (
+                          <span className="rounded-full bg-[#fdf4f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#942e1a] ring-1 ring-[#f8cfc7]">
+                            {ev.skillName}
+                          </span>
+                        )}
+                        {canOpenProofLink(ev.proof_link) && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenProof(ev)}
+                            className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#c84b31] hover:underline"
+                          >
+                            <ExternalLink size={12} />
+                            <span>{ev.file_name || "View"}</span>
+                          </button>
+                        )}
+                      </div>
+                      {ev.description && (
+                        <p className="mt-1 text-xs leading-relaxed text-stone-700">
+                          {ev.description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                {edu.institute && (
-                  <p className="text-xs font-medium text-stone-700">
-                    {edu.institute}
-                  </p>
-                )}
-              </div>
-            ))}
+              </section>
+            )}
           </div>
-        ) : (
-          <p className="mt-2.5 px-1 text-[13px] text-stone-700">
-            No education listed.
-          </p>
-        )}
-      </section>
-
-      <section className="mt-5">
-        <h2 className="border-l-3 border-[#c84b31] bg-[#fdf4f2] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#942e1a]">
-          Key Skills
-        </h2>
-        {skills.length > 0 ? (
-          <ul className="mt-3 grid list-disc grid-cols-1 gap-x-6 gap-y-1.5 px-4 text-[13px] text-stone-800 sm:grid-cols-2 md:grid-cols-3">
-            {skills.map((skill, idx) => (
-              <li key={skill._id || skill.skill_name || idx}>
-                <span className="font-semibold text-stone-900">
-                  {skill.skill_name}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2.5 px-1 text-[13px] text-stone-700">
-            No skills added yet.
-          </p>
-        )}
-      </section>
-
-      {evidenceItems.length > 0 && (
-        <section className="mt-5">
-          <h2 className="border-l-3 border-[#c84b31] bg-[#fdf4f2] px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#942e1a]">
-            Projects &amp; Certifications
-          </h2>
-          <ul className="mt-3 list-disc space-y-2 px-4 text-[13px] text-stone-800">
-            {evidenceItems.map((ev, idx) => {
-              const openable = canOpenProofLink(ev.proof_link);
-              return (
-                <li key={ev._id || idx} className="leading-relaxed">
-                  <span className="font-bold text-stone-950">
-                    {ev.evidence_title}
-                  </span>
-                  <span className="text-xs font-medium text-stone-600">
-                    {" "}
-                    — {ev.evidence_type || "Evidence"} ({ev.skillName})
-                  </span>
-                  {ev.description && (
-                    <span className="text-stone-700">: {ev.description}</span>
-                  )}
-                  {openable && onOpenProof && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenProof(ev)}
-                      className="ml-2 inline-flex items-center gap-0.5 text-xs font-semibold text-[#c84b31] hover:underline"
-                    >
-                      <ExternalLink size={11} />
-                      <span>{ev.file_name || "Proof"}</span>
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+        </div>
+      </div>
     </div>
   );
 }
+
+/* ====================================================================== */
+/*  DIRECT PDF DOWNLOAD (jsPDF, no print dialog, no page overlay)          */
+/*  Install once:  npm install jspdf                                       */
+/* ====================================================================== */
+
+const PDF = {
+  W: 210,
+  H: 297,
+  SIDE_W: 62,
+  TOP: 16,
+  BOTTOM: 283,
+  PHOTO_H: 78,
+};
+
+const PDF_COLORS = {
+  terracotta: [200, 75, 49],
+  dark: [148, 46, 26],
+  tint: [253, 244, 242],
+  ink: [28, 25, 23],
+  body: [68, 64, 60],
+  muted: [120, 113, 108],
+};
+
+/* The built-in PDF fonts only cover Latin characters */
+const pdfClean = (t) =>
+  String(t ?? "")
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2022/g, "-")
+    .replace(/[^\x20-\xFF\n]/g, "?");
+
+/* Crop the photo to the sidebar shape (same as object-cover on screen) */
+function loadCoverImage(src, ratio) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const w = 800;
+        const h = Math.round(w / ratio);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        const scale = Math.max(w / img.width, h / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (w - dw) / 2, 0, dw, dh); // keep the top (face)
+        resolve(canvas.toDataURL("image/jpeg", 0.9));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function buildCvPdf(profile, data) {
+  const { skills, experience, education, certifications, projects } = data;
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const C = PDF_COLORS;
+
+  const drawSidebarBg = () => {
+    doc.setFillColor(...C.tint);
+    doc.rect(0, 0, PDF.SIDE_W, PDF.H, "F");
+  };
+  drawSidebarBg();
+
+  const side = { x: 12, w: PDF.SIDE_W - 24, y: PDF.TOP, page: 1 };
+  const main = {
+    x: PDF.SIDE_W + 10,
+    w: PDF.W - PDF.SIDE_W - 24,
+    y: PDF.TOP,
+    page: 1,
+  };
+
+  /* Make sure the column has room, moving to a new page if needed */
+  const room = (col, need) => {
+    if (col.y + need > PDF.BOTTOM) {
+      col.page += 1;
+      while (doc.getNumberOfPages() < col.page) {
+        doc.addPage();
+        drawSidebarBg();
+      }
+      col.y = PDF.TOP;
+    }
+    doc.setPage(col.page);
+  };
+
+  const text = (
+    col,
+    str,
+    { size = 9, bold = false, color = C.body, indent = 0, gap = 0, upper = false, lh = 1.4 } = {}
+  ) => {
+    const t = pdfClean(upper ? String(str ?? "").toUpperCase() : str).trim();
+    if (!t) return;
+
+    const lineH = size * 0.3528 * lh;
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.setFontSize(size);
+    const lines = doc.splitTextToSize(t, col.w - indent);
+
+    for (const line of lines) {
+      room(col, lineH);
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      doc.setTextColor(...color);
+      doc.text(line, col.x + indent, col.y + lineH * 0.75);
+      col.y += lineH;
+    }
+    col.y += gap;
+  };
+
+  const rule = (col, color, width) => {
+    room(col, 3);
+    doc.setDrawColor(...color);
+    doc.setLineWidth(width);
+    doc.line(col.x, col.y, col.x + col.w, col.y);
+    col.y += 3.2;
+  };
+
+  const sideHeading = (label) => {
+    text(side, label, { size: 8.5, bold: true, color: C.dark, upper: true, gap: 0.8 });
+    rule(side, C.terracotta, 0.25);
+  };
+
+  const mainHeading = (label) => {
+    text(main, label, { size: 10, bold: true, color: C.ink, upper: true, gap: 0.8 });
+    rule(main, C.terracotta, 0.7);
+  };
+
+  const bullet = (col, str, opts = {}) => {
+    const size = opts.size || 9;
+    const lineH = size * 0.3528 * 1.4;
+    room(col, lineH);
+    doc.setFillColor(...C.terracotta);
+    doc.circle(col.x + 1.1, col.y + lineH * 0.5, 0.5, "F");
+    text(col, str, { size, indent: 4, gap: opts.gap ?? 1, color: opts.color || C.body });
+  };
+
+  /* ---------- Sidebar ---------- */
+  let hasPhotoImage = false;
+  if (profile.photo) {
+    const img = await loadCoverImage(profile.photo, PDF.SIDE_W / PDF.PHOTO_H);
+    if (img) {
+      doc.addImage(img, "JPEG", 0, 0, PDF.SIDE_W, PDF.PHOTO_H);
+      side.y = PDF.PHOTO_H + 9;
+      hasPhotoImage = true;
+    }
+  }
+  if (!hasPhotoImage) side.y = PDF.TOP + 2;
+
+  const contactLines = [
+    getPhoneText(profile),
+    profile.email,
+    [profile.address, getLocationText(profile)].filter(Boolean).join(", "),
+  ].filter(Boolean);
+
+  if (contactLines.length) {
+    sideHeading("Contact");
+    contactLines.forEach((line) =>
+      text(side, line, { size: 8.5, color: C.ink, gap: 1.6 })
+    );
+    side.y += 4;
+  }
+
+  const eduList = education.filter((e) => e.institute || e.degree);
+  if (eduList.length) {
+    sideHeading("Education");
+    eduList.forEach((edu) => {
+      text(side, formatPeriod(edu), { size: 7.5, color: C.muted });
+      text(side, edu.institute, { size: 8.5, bold: true, color: C.ink });
+      text(side, edu.degree, { size: 8.5, gap: 3 });
+    });
+    side.y += 2;
+  }
+
+  if (skills.length) {
+    sideHeading("Skills");
+    skills.forEach((sk) =>
+      bullet(side, sk.skill_name, { size: 8.5, color: C.ink, gap: 0.8 })
+    );
+    side.y += 4;
+  }
+
+  if (certifications.length) {
+    sideHeading("Certifications");
+    certifications.forEach((ev) =>
+      bullet(side, ev.evidence_title, { size: 8.5, color: C.ink, gap: 1.2 })
+    );
+  }
+
+  /* ---------- Main column ---------- */
+  text(main, profile.full_name, { size: 26, bold: true, color: C.ink, upper: true, lh: 1.15, gap: 1 });
+  text(main, profile.target_role, { size: 13, bold: true, color: C.terracotta, gap: 8 });
+
+  if (profile.bio) {
+    mainHeading("Professional Summary");
+    text(main, profile.bio, { size: 9.5, lh: 1.5, gap: 8 });
+  }
+
+  const expList = experience.filter((e) => e.title || e.company);
+  if (expList.length || profile.is_fresher) {
+    mainHeading("Work Experience");
+
+    if (expList.length) {
+      expList.forEach((exp) => {
+        text(main, [formatPeriod(exp), exp.company].filter(Boolean).join("  |  "), {
+          size: 8,
+          color: C.muted,
+        });
+        text(main, exp.title, { size: 10.5, bold: true, color: C.ink, gap: 1 });
+        toBullets(exp.description).forEach((line) =>
+          bullet(main, line, { size: 9, gap: 1 })
+        );
+        main.y += 4;
+      });
+    } else {
+      text(main, "Fresher / early-career candidate.", { size: 9.5, gap: 4 });
+    }
+    main.y += 3;
+  }
+
+  if (projects.length) {
+    mainHeading("Projects");
+    projects.forEach((ev) => {
+      text(main, ev.evidence_title, { size: 10.5, bold: true, color: C.ink });
+      text(main, ev.skillName ? `Skill: ${ev.skillName}` : "", {
+        size: 8,
+        color: C.terracotta,
+      });
+      text(main, ev.description, { size: 9, gap: 4 });
+    });
+  }
+
+  return doc;
+}
+
+/* ====================================================================== */
+/*  PAGE                                                                   */
+/* ====================================================================== */
 
 export default function JobSeekerProfilePage({
   user: propUser,
@@ -416,7 +708,7 @@ export default function JobSeekerProfilePage({
 }) {
   const outlet = useOutletContext() || {};
   const routerNavigate = useNavigate();
-  const user = propUser || outlet.user || { name: "Ayesha Khan" };
+  const user = propUser || outlet.user || {};
 
   const handleNavigate = (tab) => {
     if (typeof propOnNavigate === "function") {
@@ -434,12 +726,9 @@ export default function JobSeekerProfilePage({
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [imgError, setImgError] = useState(false);
-  const [selectedSkillName, setSelectedSkillName] = useState(null);
-  const [viewMode, setViewMode] = useState("profile");
   const [isDownloading, setIsDownloading] = useState(false);
 
-  const atsSheetRef = useRef(null);
+  const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -451,31 +740,32 @@ export default function JobSeekerProfilePage({
         const token = getAuthToken();
         if (!token) {
           if (active) {
-            setProfile(loadSavedProfileData());
-            setLoading(false);
+            setProfile(null);
+            setError("Please sign in again to view your profile.");
           }
           return;
         }
 
-        const res = await fetch(
+        const response = await fetch(
           `${API_BASE_URL}/api/jobseeker/skills/public-profile/me`,
           {
             headers: { Authorization: `Bearer ${token}` },
           }
         );
-        const data = await res.json();
+        const data = await response.json();
 
-        if (!res.ok) {
-          throw new Error(data.message || "Failed to load resume profile.");
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to load your profile.");
         }
 
-        if (active && data.profile) {
-          setProfile(data.profile);
+        if (active) {
+          setProfile({ ...EMPTY_PROFILE, ...(data.profile || {}) });
         }
       } catch (err) {
         console.error("Failed to fetch resume profile:", err);
         if (active) {
-          setProfile(loadSavedProfileData());
+          setProfile(null);
+          setError(err.message || "Failed to load your profile.");
         }
       } finally {
         if (active) {
@@ -494,20 +784,7 @@ export default function JobSeekerProfilePage({
   const experience = profile?.experience || [];
   const education = profile?.education || [];
 
-  useEffect(() => {
-    if (!selectedSkillName && skills.length > 0) {
-      setSelectedSkillName(skills[0].skill_name);
-    }
-  }, [skills, selectedSkillName]);
-
-  const selectedSkill = useMemo(
-    () =>
-      skills.find((skill) => skill.skill_name === selectedSkillName) || null,
-    [skills, selectedSkillName]
-  );
-
-  const selectedProofs = selectedSkill?.evidence || [];
-
+  /* Every proof item, tagged with the skill it belongs to */
   const evidenceItems = useMemo(() => {
     const list = [];
     for (const sk of skills) {
@@ -518,60 +795,45 @@ export default function JobSeekerProfilePage({
     return list;
   }, [skills]);
 
+  const certifications = useMemo(
+    () => evidenceItems.filter((ev) => ev.evidence_type === "Certificate"),
+    [evidenceItems]
+  );
+
+  const projects = useMemo(
+    () => evidenceItems.filter((ev) => ev.evidence_type !== "Certificate"),
+    [evidenceItems]
+  );
+
   const handleOpenProof = (ev) => {
     openProof(ev);
   };
 
-  const handleDownloadAtsPdf = async () => {
-    const activeProfile = profile || loadSavedProfileData();
-    setIsDownloading(true);
+  const handleDownloadCv = async () => {
+    if (!profile || isDownloading) return;
 
     const safeName = `${
-      (activeProfile.full_name || "Candidate")
+      (profile.full_name || "Candidate")
         .trim()
         .replace(/[^a-zA-Z0-9]+/g, "_")
         .replace(/^_|_$/g, "") || "Candidate"
-    }_ATS_CV.pdf`;
+    }_CV.pdf`;
+
+    setDownloadError("");
+    setIsDownloading(true);
 
     try {
-      if (viewMode !== "ats") {
-        setViewMode("ats");
-        await new Promise((r) => setTimeout(r, 150));
-      }
-
-      const sheetEl = atsSheetRef.current;
-      if (!sheetEl) return;
-
-      const html2pdfMod = await import(/* @vite-ignore */ "html2pdf.js").catch(
-        () => null
-      );
-      const html2pdf = html2pdfMod?.default || html2pdfMod;
-
-      if (typeof html2pdf === "function") {
-        try {
-          await html2pdf()
-            .set({
-              margin: [10, 12, 10, 12],
-              filename: safeName,
-              image: { type: "jpeg", quality: 0.98 },
-              html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-              jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-            })
-            .from(sheetEl)
-            .save();
-          return;
-        } catch {
-          // Fall through to print dialog
-        }
-      }
-
-      const htmlDoc = buildStandaloneAtsHtml(safeName, sheetEl.innerHTML);
-      const printWin = window.open("", "_blank", "width=880,height=1080");
-      if (printWin) {
-        printWin.document.open();
-        printWin.document.write(htmlDoc);
-        printWin.document.close();
-      }
+      const doc = await buildCvPdf(profile, {
+        skills,
+        experience,
+        education,
+        certifications,
+        projects,
+      });
+      doc.save(safeName); // saves straight to Downloads
+    } catch (err) {
+      console.error("CV download failed:", err);
+      setDownloadError("Could not create your CV. Please try again.");
     } finally {
       setIsDownloading(false);
     }
@@ -587,55 +849,31 @@ export default function JobSeekerProfilePage({
       className="mx-auto max-w-6xl space-y-5 font-sans text-stone-900"
     >
       {/* ACTION BAR */}
-      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-stone-200/90 bg-white px-4 py-3 shadow-2xs sm:flex-row sm:items-center">
-        <div className="inline-flex rounded-xl border border-stone-200 bg-[#faf8f5] p-1">
-          <button
-            type="button"
-            onClick={() => setViewMode("profile")}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              viewMode === "profile"
-                ? "bg-white text-stone-900 shadow-2xs"
-                : "text-stone-600 hover:text-stone-900"
-            }`}
-          >
-            <Eye size={13} className="text-[#c84b31]" />
-            <span>Profile</span>
-          </button>
+      <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-stone-200/90 bg-white px-4 py-3 shadow-2xs">
+        {downloadError && (
+          <p className="mr-auto text-xs font-semibold text-rose-700" role="alert">
+            {downloadError}
+          </p>
+        )}
 
-          <button
-            type="button"
-            onClick={() => setViewMode("ats")}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              viewMode === "ats"
-                ? "bg-white text-stone-900 shadow-2xs"
-                : "text-stone-600 hover:text-stone-900"
-            }`}
-          >
-            <FileText size={13} className="text-[#c84b31]" />
-            <span>ATS CV Format</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => handleNavigate("My Profile")}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-[#faf8f5]"
+        >
+          <Pencil size={13} className="text-[#c84b31]" />
+          <span>Edit Profile</span>
+        </button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleNavigate("My Profile")}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-[#faf8f5]"
-          >
-            <Pencil size={13} className="text-[#c84b31]" />
-            <span>Edit Profile</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isDownloading}
-            onClick={handleDownloadAtsPdf}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#c84b31] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#b03b23] disabled:opacity-60"
-          >
-            <Download size={13} />
-            <span>{isDownloading ? "Preparing PDF..." : "Download ATS PDF"}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          disabled={isDownloading || loading || Boolean(error)}
+          onClick={handleDownloadCv}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#c84b31] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#b03b23] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Download size={13} />
+          <span>{isDownloading ? "Preparing CV..." : "Download CV"}</span>
+        </button>
       </div>
 
       {loading && (
@@ -652,301 +890,15 @@ export default function JobSeekerProfilePage({
       )}
 
       {!loading && !error && profile && (
-        <>
-          {viewMode === "ats" ? (
-            <AtsCvDocument
-              profile={profile}
-              skills={skills}
-              experience={experience}
-              education={education}
-              evidenceItems={evidenceItems}
-              sheetRef={atsSheetRef}
-              onOpenProof={handleOpenProof}
-            />
-          ) : (
-            <div className="rounded-2xl border border-stone-200/90 bg-white p-5 shadow-2xs sm:p-7">
-              <div className="flex flex-col gap-4 pb-6 sm:flex-row sm:items-center">
-                <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#f8cfc7] bg-[#faf8f5] text-2xl font-extrabold text-[#c84b31]">
-                  {profile.photo && !imgError ? (
-                    <img
-                      src={profile.photo}
-                      alt={profile.full_name}
-                      onError={() => setImgError(true)}
-                      className="h-full w-full object-cover object-top"
-                    />
-                  ) : (
-                    <span>{getInitials(profile.full_name)}</span>
-                  )}
-                </div>
-
-                <div className="min-w-0">
-                  <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
-                    {profile.full_name || "JobSeeker Name"}
-                  </h1>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-stone-700 sm:text-sm">
-                    {profile.email && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Mail size={14} className="text-[#c84b31]" />
-                        <span>{profile.email}</span>
-                      </span>
-                    )}
-                    {profile.location && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <MapPin size={14} className="text-[#c84b31]" />
-                        <span>{profile.location}</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-6 border-t border-stone-200/80 pt-6 lg:grid-cols-12 lg:gap-8">
-                <div className="space-y-6 lg:col-span-7">
-                  <section>
-                    <h2 className="flex items-center gap-2 text-base font-extrabold text-stone-900">
-                      <UserRound size={17} className="text-[#c84b31]" />
-                      <span>About Me</span>
-                    </h2>
-                    <p className="mt-2.5 text-sm leading-relaxed text-stone-600">
-                      {profile.bio ||
-                        "Building practical skills, shipping real work, and ready to bring energy to a great team."}
-                    </p>
-                  </section>
-
-                  <section className="border-t border-stone-200/80 pt-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="flex items-center gap-2 text-base font-extrabold text-stone-900">
-                        <Code2 size={17} className="text-[#c84b31]" />
-                        <span>Skills</span>
-                      </h2>
-                      <span className="text-xs text-stone-400">
-                        Click a skill to view projects &amp; certifications
-                      </span>
-                    </div>
-
-                    {skills.length === 0 ? (
-                      <p className="mt-3 text-sm text-stone-500">
-                        No skills added yet.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="mt-3.5 flex flex-wrap gap-2.5">
-                          {skills.map((skill, idx) => {
-                            const isSelected = selectedSkillName
-                              ? selectedSkillName === skill.skill_name
-                              : idx === 0;
-
-                            return (
-                              <button
-                                key={skill._id || skill.skill_name || idx}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedSkillName(
-                                    selectedSkillName === skill.skill_name
-                                      ? null
-                                      : skill.skill_name
-                                  )
-                                }
-                                className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-bold tracking-wide transition-colors ${
-                                  isSelected
-                                    ? "bg-[#c84b31] text-white shadow-2xs"
-                                    : "border border-stone-200 bg-[#faf8f5] text-stone-800 hover:border-[#c84b31]/50 hover:bg-white"
-                                }`}
-                              >
-                                {skill.skill_name}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {selectedSkill && (
-                          <div className="mt-5 border-t border-stone-200/80 pt-4">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-extrabold uppercase tracking-wider text-[#c84b31]">
-                                {selectedSkill.skill_name} Highlights
-                              </span>
-                              {selectedProofs.length > 0 && (
-                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                                  <BadgeCheck size={14} />
-                                  {selectedProofs.length}{" "}
-                                  {selectedProofs.length === 1
-                                    ? "Proof Item"
-                                    : "Proof Items"}
-                                </span>
-                              )}
-                            </div>
-
-                            {selectedProofs.length > 0 ? (
-                              <div className="mt-3 divide-y divide-stone-200/70 rounded-xl border border-stone-200/80 bg-[#faf8f5]/80 px-4">
-                                {selectedProofs.map((ev, idx) => {
-                                  const Icon =
-                                    ev.evidence_type === "Certificate"
-                                      ? Award
-                                      : Folder;
-                                  const openable = canOpenProofLink(ev.proof_link);
-
-                                  return (
-                                    <div
-                                      key={ev._id || idx}
-                                      className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
-                                    >
-                                      <div className="space-y-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                          <Icon
-                                            size={13}
-                                            className="shrink-0 text-[#c84b31]"
-                                          />
-                                          <span className="text-xs font-bold text-stone-900 sm:text-sm">
-                                            {ev.evidence_title}
-                                          </span>
-                                          <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-stone-600 ring-1 ring-stone-200/80">
-                                            {ev.evidence_type}
-                                          </span>
-                                        </div>
-                                        {ev.description && (
-                                          <p className="text-xs leading-relaxed text-stone-600">
-                                            {ev.description}
-                                          </p>
-                                        )}
-                                      </div>
-
-                                      {openable ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleOpenProof(ev)}
-                                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-[#c84b31] ring-1 ring-stone-200/80 transition hover:bg-[#fdf4f2]"
-                                        >
-                                          <ExternalLink size={12} />
-                                          <span>
-                                            {ev.file_name || ev.proof_link}
-                                          </span>
-                                        </button>
-                                      ) : ev.file_name ? (
-                                        <span className="text-xs text-stone-500">
-                                          {ev.file_name}
-                                        </span>
-                                      ) : null}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <p className="mt-2.5 text-xs text-stone-600">
-                                No project or certification added for{" "}
-                                <span className="font-semibold text-stone-900">
-                                  {selectedSkill.skill_name}
-                                </span>{" "}
-                                yet.
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </section>
-                </div>
-
-                <div className="space-y-6 border-t border-stone-200/80 pt-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
-                  <section>
-                    <h2 className="flex items-center gap-2 text-base font-extrabold text-stone-900">
-                      <Briefcase size={17} className="text-[#c84b31]" />
-                      <span>Experience</span>
-                    </h2>
-
-                    {profile.is_fresher && experience.length === 0 ? (
-                      <div className="mt-3.5 rounded-xl border border-stone-200/80 bg-[#faf8f5] p-4 text-xs leading-relaxed text-stone-600">
-                        Starting fresh with{" "}
-                        <span className="font-semibold text-stone-900">
-                          strong foundations and drive
-                        </span>{" "}
-                        —ready to turn hands-on work into real experience.
-                      </div>
-                    ) : experience.length > 0 ? (
-                      <div className="mt-3.5 divide-y divide-stone-200/70">
-                        {experience.map((exp, idx) => (
-                          <div
-                            key={exp._id || idx}
-                            className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-[#faf8f5] text-xs font-extrabold text-stone-900">
-                                {(exp.company || "C").charAt(0).toUpperCase()}
-                              </div>
-                              <div>
-                                <p className="text-sm font-bold text-stone-900">
-                                  {exp.title}
-                                </p>
-                                <p className="text-xs font-medium text-stone-600">
-                                  {exp.company}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#faf8f5] px-2.5 py-1 text-[11px] font-medium text-stone-600 ring-1 ring-stone-200/80">
-                              <Calendar size={11} />
-                              {formatPeriod(
-                                exp.startYear,
-                                exp.endYear,
-                                exp.current
-                              )}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-3 text-xs text-stone-500">
-                        No formal roles listed yet.
-                      </p>
-                    )}
-                  </section>
-
-                  <section className="border-t border-stone-200/80 pt-6">
-                    <h2 className="flex items-center gap-2 text-base font-extrabold text-stone-900">
-                      <GraduationCap size={17} className="text-[#c84b31]" />
-                      <span>Education</span>
-                    </h2>
-
-                    {education.length > 0 ? (
-                      <div className="mt-3.5 divide-y divide-stone-200/70">
-                        {education.map((edu, idx) => (
-                          <div
-                            key={edu._id || idx}
-                            className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-stone-200 bg-[#faf8f5] text-[#c84b31]">
-                                <GraduationCap size={16} />
-                              </div>
-                              <div>
-                                <p className="text-sm font-bold text-stone-900">
-                                  {edu.degree}
-                                </p>
-                                <p className="text-xs font-medium text-stone-600">
-                                  {edu.institute}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#faf8f5] px-2.5 py-1 text-[11px] font-medium text-stone-600 ring-1 ring-stone-200/80">
-                              <Calendar size={11} />
-                              {formatPeriod(
-                                edu.startYear,
-                                edu.endYear,
-                                edu.current
-                              )}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-3 text-xs text-stone-500">
-                        No education listed yet.
-                      </p>
-                    )}
-                  </section>
-                </div>
-              </div>
-            </div>
-          )}
-        </>
+        <ProfileView
+          profile={profile}
+          skills={skills}
+          experience={experience}
+          education={education}
+          certifications={certifications}
+          projects={projects}
+          onOpenProof={handleOpenProof}
+        />
       )}
     </div>
   );

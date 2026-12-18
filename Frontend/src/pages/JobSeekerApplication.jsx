@@ -18,10 +18,6 @@ import SortDropdown from "../components/SortDropdown";
 import useApplications from "../hooks/useApplications";
 import { formatDate } from "../utils/applicationUtils";
 
-const INITIAL_MOCK_USER_SKILLS = [
-  "React", "JavaScript", "Tailwind CSS", "HTML", "Git"
-];
-
 const SORT_OPTIONS = [
   "Newest applied",
   "Oldest applied",
@@ -94,7 +90,7 @@ function ApplicationRow({ app, onRowClick }) {
 }
 
 export default function JobSeekerApplication({
-  userSkills = INITIAL_MOCK_USER_SKILLS,
+  userSkills,
   onNavigate: propOnNavigate,
 }) {
   const outlet = useOutletContext() || {};
@@ -103,6 +99,8 @@ export default function JobSeekerApplication({
     propOnNavigate ||
     outlet.onNavigate ||
     ((label, params) => console.log("Navigate:", label, params));
+  const resolvedUserSkills =
+    Array.isArray(userSkills) ? userSkills : (outlet.user?.skills || []);
 
   const {
     applications,
@@ -376,7 +374,7 @@ export default function JobSeekerApplication({
         app={selectedApp}
         isOpen={Boolean(selectedApp)}
         onClose={() => setSelectedAppId(null)}
-        userSkills={userSkills}
+        userSkills={resolvedUserSkills}
         onNavigate={onNavigate}
       />
     </>

@@ -21,19 +21,20 @@ import {
   getAuthToken,
   submitApplication,
 } from "../api/jobs";
+import { useAuth } from "../context/AuthContext";
 
 import {
-  MOCK_JOBS,
-  MOCK_PROFILE as BASE_MOCK_PROFILE,
   scoreJob,
-  mockAiReasons,
   hasProfileData,
   daysLeft,
 } from "../features/jobs/jobMatching";
+import { normalizeJob } from "../utils/jobUtils";
 
 const DEFAULT_PROFILE = {
-  ...BASE_MOCK_PROFILE,
-  name: "Rashida Iqbal",
+  name: "",
+  skills: [],
+  targetRole: "",
+  location: "",
 };
 
 const PAGE_SIZE = 9;
@@ -52,69 +53,6 @@ const primaryBtn =
 
 const ghostBtn =
   "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
-
-function parseExperienceMin(exp = "") {
-  if (/fresh|0-1|entry/i.test(exp)) return 0;
-  if (/1-2|2-4/i.test(exp)) return 2;
-  if (/4-6|6\+/i.test(exp)) return 4;
-  return 0;
-}
-
-function normalizeJob(j) {
-  const createdMs = j.createdAt
-    ? new Date(j.createdAt).getTime()
-    : Date.now();
-
-  const employerObj =
-    j.employer && typeof j.employer === "object"
-      ? j.employer
-      : null;
-
-  return {
-  ...j,
-  id: j._id || j.id,
-
-  logoUrl:
-    j.companyLogo ||
-    j.logoUrl ||
-    j.company?.logo ||
-    employerObj?.logo ||
-    "",
-
-  verified: j.verified || false,
-    employer_id: employerObj?._id || j.employer || j.employer_id,
-    companyId:
-      j.companyId ||
-      j.companyProfileId ||
-      j.company_profile_id ||
-      j.company?._id ||
-      j.company?.id ||
-      "",
-    company:
-      j.company ||
-      employerObj?.companyName ||
-      employerObj?.name ||
-      "Company",
-    mode: j.workMode || j.mode || "On-site",
-    experience: j.experience || "Entry Level (0-1 years)",
-    experienceMin:
-      typeof j.experienceMin === "number"
-        ? j.experienceMin
-        : parseExperienceMin(j.experience),
-    industry: j.industry || j.qualification || "General",
-    salary: j.salary || "Not disclosed",
-    requiredSkills: Array.isArray(j.skills)
-      ? j.skills
-      : Array.isArray(j.requiredSkills)
-        ? j.requiredSkills
-        : [],
-    is_active: j.status ? j.status === "open" : j.is_active !== false,
-    postedDaysAgo:
-      typeof j.postedDaysAgo === "number"
-        ? j.postedDaysAgo
-        : Math.max(0, Math.floor((Date.now() - createdMs) / 86400000)),
-  };
-}
 
 function Modal({ open, onClose, children }) {
   useEffect(() => {
@@ -158,22 +96,32 @@ function Modal({ open, onClose, children }) {
 
 export default function BrowseJobs({
   profile = DEFAULT_PROFILE,
-  initialJobs = MOCK_JOBS,
+  initialJobs = [],
   initialApplied = [],
   simulateAiFailure = false,
+  embedded = false,
   onNavigate: propOnNavigate,
   onReport,
 }) {
   const outlet = useOutletContext() || {};
   const onNavigate = propOnNavigate || outlet.onNavigate;
   const [searchParams, setSearchParams] = useSearchParams();
+  const { isAuthenticated, role, requestAccess } = useAuth();
 
   const [jobs, setJobs] = useState(null);
   const [loadState, setLoadState] = useState("loading");
 
   const [mode, setMode] = useState("all");
-  const [query, setQuery] = useState("");
-
+  const query = searchParams.get("search") || "";
+  const setQuery = (value) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (value) {
+      nextParams.set("search", value);
+    } else {
+      nextParams.delete("search");
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [filters, setFilters] = useState({
     location: "",
     experience: "",
@@ -181,14 +129,32 @@ export default function BrowseJobs({
   });
 
   const [sort, setSort] = useState("newest");
+  const filtersKey = JSON.stringify([query, filters, sort, mode]);
   const [showFilters, setShowFilters] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const [previousFiltersKey, setPreviousFiltersKey] = useState(filtersKey);
 
-  const [applied, setApplied] = useState(() => new Set());
+  if (previousFiltersKey !== filtersKey) {
+    setPreviousFiltersKey(filtersKey);
+    setVisible(PAGE_SIZE);
+  }
+
+  const [applied, setApplied] = useState(
+    () => new Set(Array.isArray(initialApplied) ? initialApplied.map(String) : [])
+  );
   const [applicationsLoading, setApplicationsLoading] = useState(false);
 
   const [applyingId, setApplyingId] = useState(null);
-  const [openId, setOpenId] = useState(() => searchParams.get("job"));
+  const openId = searchParams.get("job");
+  const setOpenId = (id) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (id) {
+      nextParams.set("job", String(id));
+    } else {
+      nextParams.delete("job");
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
   const [reportFor, setReportFor] = useState(null);
 
   const [aiState, setAiState] = useState({
@@ -215,6 +181,25 @@ export default function BrowseJobs({
     }, 3000);
   };
 
+  const navigateFeature = (target, state) => {
+    if (onNavigate) {
+      onNavigate(target, state);
+      return;
+    }
+
+    const destinations = {
+      "My Skills": "/jobseekerdashboard/skills",
+      "My Profile": "/jobseekerdashboard/profile",
+      "Career Roadmap": "/jobseekerdashboard/roadmap",
+    };
+
+    requestAccess(
+      destinations[target] || "/jobseekerdashboard",
+      "jobseeker",
+      state
+    );
+  };
+
   /* Load jobs from backend DB */
   const load = async () => {
     setLoadState("loading");
@@ -237,28 +222,25 @@ export default function BrowseJobs({
       setLoadState("ready");
     } catch (err) {
       console.error("Error loading jobs from DB:", err);
-
-      if (
-        Array.isArray(initialJobs) &&
-        initialJobs.length > 0 &&
-        !getAuthToken()
-      ) {
-        setJobs(initialJobs.map(normalizeJob));
-        setLoadState("ready");
-      } else {
-        setLoadState("error");
-      }
+      setLoadState("error");
     }
   };
 
   useEffect(() => {
-    load();
+    const timer = setTimeout(() => load(), 0);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /* Load logged-in Job Seeker applications */
   useEffect(() => {
     const loadMyApplications = async () => {
+      if (!isAuthenticated || role !== "jobseeker") {
+        setApplied(new Set());
+        setApplicationsLoading(false);
+        return;
+      }
+
       const token = getAuthToken();
 
       if (!token) {
@@ -304,8 +286,7 @@ export default function BrowseJobs({
     };
 
     loadMyApplications();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isAuthenticated, role]);
 
   /* Profile matching */
   const profileReady = hasProfileData(profile);
@@ -337,23 +318,21 @@ export default function BrowseJobs({
       status: "loading",
     }));
 
-    mockAiReasons(top, profile, {
-      fail: simulateAiFailure,
-    })
-      .then((reasons) => {
-        aiCache.current[profileKey] = reasons;
+    const reasons = Object.fromEntries(
+      top.map(({ job, m }) => [
+        job.id,
+        m.reason ||
+          (m.missing.length
+            ? `Main skills to develop: ${m.missing.slice(0, 3).join(", ")}`
+            : "This role matches your current profile."),
+      ])
+    );
 
-        setAiState({
-          status: "done",
-          reasons,
-        });
-      })
-      .catch(() => {
-        setAiState({
-          status: "failed",
-          reasons: {},
-        });
-      });
+    aiCache.current[profileKey] = reasons;
+    setAiState({
+      status: "done",
+      reasons,
+    });
   };
 
   useEffect(() => {
@@ -398,7 +377,8 @@ export default function BrowseJobs({
       ({ job: j }) =>
         (!q ||
           j.title.toLowerCase().includes(q) ||
-          j.company.toLowerCase().includes(q) ||
+          String(j.company || "").toLowerCase().includes(q) ||
+          String(j.companyName || "").toLowerCase().includes(q) ||
           (j.requiredSkills || []).some((s) =>
             s.toLowerCase().includes(q)
           )) &&
@@ -428,10 +408,6 @@ export default function BrowseJobs({
 
     return out;
   }, [scored, query, filters, sort, mode, applied]);
-
-  useEffect(() => {
-    setVisible(PAGE_SIZE);
-  }, [query, filters, sort, mode]);
 
   /* Active filter chips */
   const activeChips = [
@@ -476,10 +452,15 @@ export default function BrowseJobs({
       return;
     }
 
+    if (!isAuthenticated || role !== "jobseeker") {
+      requestAccess(`/jobs?job=${encodeURIComponent(jobId)}`, "jobseeker");
+      return;
+    }
+
     const token = getAuthToken();
 
     if (!token) {
-      notify("Please login to apply for this job.");
+      requestAccess(`/jobs?job=${encodeURIComponent(jobId)}`, "jobseeker");
       return;
     }
 
@@ -520,7 +501,7 @@ export default function BrowseJobs({
       description: values.description.trim(),
     });
 
-    notify("Report sent. Our team will review it.");
+    notify("Report submission is not connected yet.");
 
     setReportFor(null);
   };
@@ -599,9 +580,14 @@ export default function BrowseJobs({
     return badges;
   };
 
+  const CardGrid = embedded ? "div" : "ul";
+  const cardGridClass = embedded
+    ? "grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
+    : "grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4";
+
   return (
     <>
-      <div className="mx-auto max-w-7xl space-y-6 pb-12 font-sans">
+      <div className={`mx-auto max-w-7xl space-y-6 pb-12 font-sans ${embedded ? "" : "w-full px-4 sm:px-6 lg:px-8"}`}>
         {/* Toast */}
         {toast && (
           <div
@@ -667,7 +653,7 @@ export default function BrowseJobs({
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
-                onClick={() => onNavigate?.("My Skills")}
+                onClick={() => navigateFeature("My Skills")}
                 className={primaryBtn}
               >
                 Add skills
@@ -675,7 +661,7 @@ export default function BrowseJobs({
 
               <button
                 type="button"
-                onClick={() => onNavigate?.("My Profile")}
+                onClick={() => navigateFeature("My Profile")}
                 className={`${ghostBtn} h-10 text-sm`}
               >
                 Set target role
@@ -693,7 +679,7 @@ export default function BrowseJobs({
 
             <button
               type="button"
-              onClick={() => onNavigate?.("My Profile")}
+              onClick={() => navigateFeature("My Profile")}
               className="text-xs font-bold underline"
             >
               Add target role
@@ -734,7 +720,7 @@ export default function BrowseJobs({
             , or{" "}
             <button
               type="button"
-              onClick={() => onNavigate?.("Career Roadmap")}
+              onClick={() => navigateFeature("Career Roadmap")}
               className="font-bold text-brand-700 underline"
             >
               learn a new skill
@@ -824,33 +810,48 @@ export default function BrowseJobs({
 
           {/* JOB CARDS GRID */}
           {loadState === "ready" && list.length > 0 && (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <CardGrid
+              role={embedded ? undefined : "list"}
+              className={cardGridClass}
+            >
               {list.slice(0, visible).map(({ job, m }) => {
                 const cardJob = {
                   ...job,
                   company: job.company,
-                  level: job.experience,
-                  workMode: job.mode,
+                  level: job.level,
+                  workMode: job.workMode,
                   logoUrl: job.logoUrl,
                   salary: job.salary,
-                  badges: getCardBadges(job, m),
+                  badges: embedded ? getCardBadges(job, m) : undefined,
                 };
 
-                return (
+                const card = (
                   <JobCard
                     key={job.id}
                     job={cardJob}
-                    company={{
-                      name: job.company,
-                      logoUrl: job.logoUrl,
-                      id: job.companyId,
-                    }}
+                    company={
+                      embedded
+                        ? {
+                            name: job.company,
+                            logoUrl: job.logoUrl,
+                            id: job.companyId,
+                          }
+                        : undefined
+                    }
                     isSaved={false}
                     onView={() => setOpenId(job.id)}
                   />
                 );
+
+                return embedded ? (
+                  card
+                ) : (
+                  <li key={job.id} className="flex w-full min-w-0">
+                    {card}
+                  </li>
+                );
               })}
-            </div>
+            </CardGrid>
           )}
 
           {/* Load More */}
@@ -858,7 +859,7 @@ export default function BrowseJobs({
             <div className="mt-8 flex justify-center">
               <button
                 type="button"
-                onClick={() => setVisible((v) => v + PAGE_SIZE)}
+                onClick={() => setVisible((previous) => previous + PAGE_SIZE)}
                 className="inline-flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-700 shadow-2xs transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 Load more
@@ -883,15 +884,10 @@ export default function BrowseJobs({
         profileReady={profileReady}
         onClose={() => {
           setOpenId(null);
-          if (searchParams.has("job")) {
-            const nextParams = new URLSearchParams(searchParams);
-            nextParams.delete("job");
-            setSearchParams(nextParams, { replace: true });
-          }
         }}
         onApply={apply}
         onReport={setReportFor}
-        onNavigate={onNavigate}
+        onNavigate={navigateFeature}
         primaryButtonClass={primaryBtn}
         ghostButtonClass={ghostBtn}
       />

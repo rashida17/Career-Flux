@@ -15,12 +15,13 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
+import { JOB_SEEKER_JOBS_PATH } from "../utils/jobSeekerNavigation";
 
 const DASHBOARD_ROUTES = {
   Dashboard: "/jobseekerdashboard",
   "My Profile": "/jobseekerdashboard/profile",
   "My Skills": "/jobseekerdashboard/skills",
-  "Find Jobs": "/jobseekerdashboard/jobs",
+  "Find Jobs": JOB_SEEKER_JOBS_PATH,
   "My Applications": "/jobseekerdashboard/applications",
   Interviews: "/jobseekerdashboard/interviews",
   "Career Roadmap": "/jobseekerdashboard/roadmap",
@@ -150,6 +151,7 @@ export default function JobSeekerDashboard({
   const outlet = useOutletContext() || {};
   const data = propUser || outlet.user || {};
   const rawNavigate = propOnNavigate || outlet.onNavigate;
+  const onApplyJob = outlet.onApplyJob;
 
   const onNavigate = (target, params) => {
     if (!target) return;
@@ -234,7 +236,12 @@ export default function JobSeekerDashboard({
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
         <div className="order-2 space-y-5 lg:order-1 lg:col-span-2">
-          <RecommendedJobs user={data} onNavigate={onNavigate} />
+          <RecommendedJobs
+            user={data}
+            jobs={data.recommendedJobs || []}
+            onNavigate={onNavigate}
+            onApplyJob={onApplyJob}
+          />
           <AiSkillSuggestionsCard user={data} onNavigate={onNavigate} />
         </div>
 

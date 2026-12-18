@@ -11,7 +11,8 @@ import AuthLayout, {
 } from "../components/AuthLayout";
 
 import RoleSelectModal from "../components/RoleSelectModal";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -39,6 +40,10 @@ const LOGIN = {
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { dashboardForRole } = useAuth();
+  const returnTo = location.state?.from;
+  const returnState = location.state?.fromState;
 
   const [form, setForm] = useState({
     email: "",
@@ -57,7 +62,7 @@ export default function Login() {
   // Navbar Register button handler
   const handleAuth = (action) => {
     if (action === "Register") {
-      navigate("/signup");
+      navigate("/signup", { state: location.state });
     }
   };
 
@@ -88,9 +93,11 @@ export default function Login() {
     tokenStorage.setItem("careerFluxToken", data.token);
 
     if (remember) {
+      sessionStorage.removeItem("careerFluxToken");
       localStorage.setItem("careerFluxUser", loggedInUser);
       sessionStorage.removeItem("careerFluxUser");
     } else {
+      localStorage.removeItem("careerFluxToken");
       sessionStorage.setItem("careerFluxUser", loggedInUser);
       localStorage.removeItem("careerFluxUser");
     }
@@ -100,15 +107,14 @@ export default function Login() {
     setSuccess(data.message || "Login successful!");
 
     setTimeout(() => {
-      if (data.user.role === "employer") {
-        navigate("/employerdashboard");
-      } else if (data.user.role === "admin") {
-        navigate("/admin");
-      } else if (data.user.role === "jobseeker") {
-        navigate("/jobseekerdashboard");
-      } else {
+      if (!["employer", "admin", "jobseeker"].includes(data.user.role)) {
         setError("Invalid user role.");
+        return;
       }
+      navigate(returnTo || dashboardForRole(data.user.role), {
+        replace: true,
+        state: returnTo ? returnState : undefined,
+      });
     }, 1000);
   };
 
@@ -274,6 +280,7 @@ export default function Login() {
             Don't have an account?{" "}
             <Link
               to="/signup"
+              state={location.state}
               className="font-bold text-[#C84B31]"
             >
               Create account
@@ -281,6 +288,14 @@ export default function Login() {
           </>
         }
       >
+        {location.state?.accessMessage && (
+          <p
+            role="status"
+            className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700"
+          >
+            {location.state.accessMessage}
+          </p>
+        )}
         <GoogleButton
           text="signin_with"
           onCredential={handleGoogle}

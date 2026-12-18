@@ -27,12 +27,20 @@ export const getJobSeekerPublicProfile = async (req, res) => {
       full_name: profileDoc?.full_name || user.name || "",
       email: user.email,
       photo: profileDoc?.photo || "",
-      location: profileDoc?.location || "",
-      headline: profileDoc?.target_job_title || "",
+      location: profileDoc?.city || profileDoc?.location || "",
+      city: profileDoc?.city || profileDoc?.location || "",
+      country: profileDoc?.country || "Pakistan",
+      target_role: profileDoc?.target_role || profileDoc?.target_job_title || "",
+      headline:
+        profileDoc?.target_role || profileDoc?.target_job_title || "",
       bio: profileDoc?.bio || "",
       is_fresher: Boolean(profileDoc?.is_fresher),
-      experience: profileDoc?.experience || [],
-      education: profileDoc?.education || [],
+      experience: (profileDoc?.experience || []).map((entry) =>
+        normalizePublicEntry(entry, "experience")
+      ),
+      education: (profileDoc?.education || []).map((entry) =>
+        normalizePublicEntry(entry, "education")
+      ),
       skills: skillDocs.map((s) => ({
         _id: s._id,
         skill_name: s.skill_name,
@@ -46,3 +54,30 @@ export const getJobSeekerPublicProfile = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
+function normalizePublicEntry(entry = {}, type) {
+  const startDate =
+    entry.startDate ||
+    (/^\d{4}$/.test(String(entry.startYear || ""))
+      ? `${entry.startYear}-01-01`
+      : "");
+  const endDate = entry.current
+    ? ""
+    : entry.endDate ||
+      (/^\d{4}$/.test(String(entry.endYear || ""))
+        ? `${entry.endYear}-12-31`
+        : "");
+  return {
+    ...entry,
+    startDate,
+    endDate,
+    startYear: startDate ? startDate.slice(0, 4) : entry.startYear || "",
+    endYear: entry.current
+      ? ""
+      : endDate
+        ? endDate.slice(0, 4)
+        : entry.endYear || "",
+    current: Boolean(entry.current),
+    ...(type === "experience" ? { description: entry.description || "" } : {}),
+  };
+}

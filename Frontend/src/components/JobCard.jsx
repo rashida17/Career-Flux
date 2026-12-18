@@ -12,6 +12,7 @@ import {
   getStatusBadge,
   TYPE_LABELS,
 } from "../data/jobs";
+import { NOT_SPECIFIED_LABEL } from "../utils/jobUtils";
 import { useNavigate } from "react-router-dom";
 
 const badgeStyles = {
@@ -80,8 +81,8 @@ const openCompanyProfile = (event) => {
 
   const salaryLabel =
     job.salary && typeof job.salary === "object"
-      ? formatSalary(job.salary) || "Not specified"
-      : job.salary || "Not specified";
+      ? formatSalary(job.salary) || NOT_SPECIFIED_LABEL
+      : job.salary || NOT_SPECIFIED_LABEL;
 
   const postedLabel =
     job.posted ??

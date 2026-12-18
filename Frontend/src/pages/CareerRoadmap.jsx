@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import { getSkills } from "../api/jobSeekerSkills";
 import {
   Search,
   Loader2,
@@ -225,7 +226,7 @@ const genericRoadmap = (name) =>
 
 const JOB_COUNTS = { TypeScript: 12, "Next.js": 8, "Node.js": 9, SQL: 11, "REST APIs": 7, Docker: 5 };
 
-function mockGenerateRoadmap(skill) {
+function generateRoadmapFromLibrary(skill) {
   const key = Object.keys(SKILL_LIB).find((s) => s.toLowerCase() === skill.trim().toLowerCase());
   const base = key ? SKILL_LIB[key] : genericRoadmap(skill.trim());
   const result = { ...base, jobCount: JOB_COUNTS[base.skill] || 0, generatedAt: new Date().toISOString().slice(0, 10) };
@@ -234,12 +235,7 @@ function mockGenerateRoadmap(skill) {
 
 const POPULAR = ["Next.js", "Node.js", "SQL", "REST APIs", "Git", "Python", "TypeScript", "Docker"];
 
-const mockSkills = [
-  { skill_name: "React", evidenceCount: 2 },
-  { skill_name: "JavaScript", evidenceCount: 1 },
-  { skill_name: "Tailwind CSS", evidenceCount: 0 },
-  { skill_name: "HTML", evidenceCount: 0 },
-];
+const initialSkills = [];
 
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -294,15 +290,15 @@ function ProgressRing({ pct, size = 100, stroke = 9 }) {
 
 /* ---------- MAIN PAGE COMPONENT ---------- */
 export default function CareerRoadmapPage({
-  focusSkills = ["TypeScript", "Docker"],
-  skills: initialSkills = mockSkills,
+  focusSkills = [],
+  skills: skillProps = initialSkills,
   onNavigate: propOnNavigate,
   onAddSkill,
 }) {
   const outlet = useOutletContext() || {};
   const onNavigate = propOnNavigate || outlet.onNavigate;
 
-  const [skills, setSkills] = useState(initialSkills);
+  const [skills, setSkills] = useState(skillProps);
   const [plan, setPlan] = useState([]);
   const [activeSkill, setActiveSkill] = useState(null);
   const [pending, setPending] = useState([]);
@@ -318,6 +314,35 @@ export default function CareerRoadmapPage({
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 3000);
   };
+
+  useEffect(() => {
+    if (skillProps.length > 0) return;
+
+    if (Array.isArray(outlet.user?.skillProofs)) {
+      setSkills(
+        outlet.user.skillProofs.map((skill) => ({
+          skill_name: skill.name,
+          evidenceCount: skill.evidenceCount,
+        }))
+      );
+      return;
+    }
+
+    let active = true;
+    getSkills().then(({ ok, data }) => {
+      if (!active || !ok) return;
+      setSkills(
+        (Array.isArray(data.skills) ? data.skills : []).map((skill) => ({
+          skill_name: skill.skill_name,
+          evidenceCount: Array.isArray(skill.evidence) ? skill.evidence.length : 0,
+        }))
+      );
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [outlet.user?.skillProofs, skillProps.length]);
 
   const generateMany = async (names) => {
     const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
@@ -353,7 +378,7 @@ export default function CareerRoadmapPage({
     setInput("");
     setPending((p) => [...p, ...fresh]);
 
-    const results = await Promise.allSettled(fresh.map((n) => mockGenerateRoadmap(n)));
+    const results = await Promise.allSettled(fresh.map((n) => generateRoadmapFromLibrary(n)));
     const ok = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
     const failed = fresh.filter((_, i) => results[i].status === "rejected");
 

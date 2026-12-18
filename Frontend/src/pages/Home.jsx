@@ -26,6 +26,9 @@ import {
 import FeaturedJobs from "../components/FeaturedJobs";
 import Dropdown from "../components/Dropdown"; // Fixed import path
 import { categories } from "../data/jobs";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { getBrowseJobsPath } from "../utils/jobSeekerNavigation";
 
 // ==========================================
 // HERO SECTION COMPONENT (Integrated directly)
@@ -35,7 +38,7 @@ const popularSearches = ["Frontend", "Data Analyst", "Remote", "Internship"];
 const fieldClass =
   "flex min-h-[50px] items-center gap-3 rounded-xl border border-transparent bg-stone-50 px-3.5 transition focus-within:border-brand-300 focus-within:bg-white sm:rounded-2xl";
 
-function Hero({ onSearch }) {
+function Hero({ onSearch, onPostJob }) {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState("");
@@ -164,14 +167,15 @@ function Hero({ onSearch }) {
             <span className="text-sm font-semibold text-stone-600">
               Looking to hire?
             </span>
-            <a
-              href="#contact"
+            <button
+              type="button"
+              onClick={onPostJob}
               className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-4 py-2 text-xs font-bold text-brand-700 transition hover:bg-brand-100 sm:text-sm"
             >
               <PlusCircle className="h-4 w-4" />
               Post Your Job
               <ArrowRight className="h-4 w-4" />
-            </a>
+            </button>
           </div>
         </div>
 
@@ -348,7 +352,7 @@ const sharedPoints = [
 const tabBase =
   "flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
 
-function About() {
+function About({ onAction }) {
   const [active, setActive] = useState("seekers");
   const current = audiences.find((a) => a.key === active);
 
@@ -447,6 +451,7 @@ function About() {
 
           <button
             type="button"
+            onClick={() => onAction(current.key)}
             className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
           >
             {current.cta}
@@ -464,6 +469,8 @@ function About() {
 const emptySearch = { query: "", category: "", location: "" };
 
 export default function Home() {
+  const navigate = useNavigate();
+  const { requestAccess, role, isAuthenticated, status } = useAuth();
   const [search, setSearch] = useState(emptySearch);
 
   const handleSearch = (values) => {
@@ -475,12 +482,38 @@ export default function Home() {
 
   const handleClear = () => setSearch(emptySearch);
 
+  const handleApply = (job) => {
+    requestAccess(
+      `/jobs?job=${encodeURIComponent(job.id)}`,
+      "jobseeker"
+    );
+  };
+
+  const handleAboutAction = (audience) => {
+    if (audience === "providers") {
+      requestAccess("/post-job", "employer");
+      return;
+    }
+
+    requestAccess("/jobseekerdashboard/profile", "jobseeker");
+  };
+
   return (
     <div className="flex flex-1 flex-col bg-white text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
       <main className="flex-1">
-        <Hero onSearch={handleSearch} />
-        <FeaturedJobs search={search} onClear={handleClear} />
-        <About />
+        <Hero
+          onSearch={handleSearch}
+          onPostJob={() => requestAccess("/post-job", "employer")}
+        />
+        <FeaturedJobs
+          search={search}
+          onClear={handleClear}
+          onApply={handleApply}
+          onBrowseAll={() =>
+            navigate(getBrowseJobsPath(role, isAuthenticated, status))
+          }
+        />
+        <About onAction={handleAboutAction} />
       </main>
     </div>
   );

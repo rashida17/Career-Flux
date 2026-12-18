@@ -66,9 +66,13 @@ const getApplicantDetails = (application, profile, user) => {
             .map((exp) => {
               const title = exp.title || "";
               const company = exp.company || "";
+              const description = exp.description || "";
 
-              if (title && company) return `${title} at ${company}`;
-              return title || company;
+              const position =
+                title && company ? `${title} at ${company}` : title || company;
+              return description
+                ? `${position}${position ? ": " : ""}${description}`
+                : position;
             })
             .filter(Boolean)
             .join(", ") || "Not specified"
@@ -96,6 +100,9 @@ const getApplicantDetails = (application, profile, user) => {
       profile?.education?.[0]?.degree || "Not specified",
 
     experience: experienceText,
+    city: profile?.city || profile?.location || "",
+    country: profile?.country || "Pakistan",
+    target_role: profile?.target_role || profile?.target_job_title || "",
 
     salary: application.salary || "Not specified",
   };
@@ -178,9 +185,13 @@ export async function applyToJob(req, res) {
             .map((exp) => {
               const title = exp.title || "";
               const company = exp.company || "";
+              const description = exp.description || "";
 
-              if (title && company) return `${title} at ${company}`;
-              return title || company;
+              const position =
+                title && company ? `${title} at ${company}` : title || company;
+              return description
+                ? `${position}${position ? ": " : ""}${description}`
+                : position;
             })
             .filter(Boolean)
             .join(", ") || "Not specified"

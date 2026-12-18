@@ -1,61 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Menu } from "lucide-react";
 import JobSeekerSidebar from "../components/JobSeekerSidebar";
-
-const DEFAULT_JOB_SEEKER_USER = {
-  name: "Ahmed",
-  isFirstLogin: false,
-  profileStrength: 65,
-  profileCompletionProgress: 65,
-  totalSkills: 8,
-  verifiedSkills: 5,
-  skills: ["React", "JavaScript", "HTML", "CSS", "Tailwind CSS"],
-  skillProofs: [
-    { id: 1, name: "React", evidenceCount: 2 },
-    { id: 2, name: "JavaScript", evidenceCount: 1 },
-    { id: 3, name: "Tailwind CSS", evidenceCount: 0 },
-    { id: 4, name: "HTML", evidenceCount: 1 },
-    { id: 5, name: "CSS", evidenceCount: 0 },
-  ],
-  targetJobTitle: "Frontend Developer",
-  hasCv: true,
-  totalApplications: 12,
-  underReview: 3,
-  pendingInvitations: 2,
-  upcomingInterviews: 1,
-  recommendedJobs: [
-    { id: 1, title: "React Developer", company: "TechNova", location: "Lahore", match: "Strong" },
-    { id: 2, title: "Frontend Intern", company: "PixelWorks", location: "Remote", match: "Medium" },
-    { id: 3, title: "UI Engineer", company: "CodeCraft", location: "Karachi", match: "Weak" },
-  ],
-  skillSuggestions: [
-    { name: "TypeScript", reason: "Required in 12 jobs for your target role" },
-    { name: "Next.js", reason: "Required in 8 jobs for your target role" },
-    { name: "Accessibility (ARIA)", reason: "Recommended in 6 jobs for your target role" },
-  ],
-  applications: [
-    { id: 1, jobTitle: "React Developer", company: "TechNova", appliedDate: "2026-10-28", status: "in_review" },
-    { id: 2, jobTitle: "Web Developer", company: "SoftEdge", appliedDate: "2026-10-25", status: "applied" },
-  ],
-  roadmap: {
-    targetJobTitle: "Frontend Developer",
-    learned: 3,
-    total: 7,
-    missingSkills: [
-      { name: "TypeScript", resourceUrl: "#" },
-      { name: "Testing (Jest)", resourceUrl: "#" },
-      { name: "Next.js", resourceUrl: "#" },
-    ],
-  },
-};
+import { JOB_SEEKER_JOBS_PATH } from "../utils/jobSeekerNavigation";
+import { useAuth } from "../context/AuthContext";
+import {
+  fetchJobSeekerProfile,
+  getJobSeekerProfileToken,
+} from "../api/jobSeekerProfile";
+import { getSkills } from "../api/jobSeekerSkills";
+import { fetchJobs, fetchMyApplications, submitApplication } from "../api/jobs";
 
 const ROUTE_BY_TAB = {
   Dashboard: "/jobseekerdashboard",
   "My Profile": "/jobseekerdashboard/profile",
   "My Skills": "/jobseekerdashboard/skills",
   "My Resume": "/jobseekerdashboard/resume",
-  "Find Jobs": "/jobseekerdashboard/jobs",
+  "Find Jobs": JOB_SEEKER_JOBS_PATH,
   "My Applications": "/jobseekerdashboard/applications",
   Interviews: "/jobseekerdashboard/applications",
   "Career Roadmap": "/jobseekerdashboard/roadmap",
@@ -68,15 +29,219 @@ const TAB_BY_PATH = {
   "/jobseekerdashboard/profile": "My Profile",
   "/jobseekerdashboard/skills": "My Skills",
   "/jobseekerdashboard/resume": "My Resume",
-  "/jobseekerdashboard/jobs": "Find Jobs",
+  [JOB_SEEKER_JOBS_PATH]: "Find Jobs",
   "/jobseekerdashboard/applications": "My Applications",
   "/jobseekerdashboard/roadmap": "Career Roadmap",
   "/jobseekerdashboard/reports-complaints": "Reports & Complaints",
 };
-export default function JobSeekerLayout({ user = DEFAULT_JOB_SEEKER_USER }) {
+export default function JobSeekerLayout({ user: propUser }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user: authUser } = useAuth();
+  const [dashboardUser, setDashboardUser] = useState({
+    name: propUser?.name || authUser?.name || "",
+    profileStrength: 0,
+    profileCompletionProgress: 0,
+    totalSkills: 0,
+    verifiedSkills: 0,
+    skills: [],
+    skillProofs: [],
+    targetJobTitle: "",
+    totalApplications: 0,
+    underReview: 0,
+    pendingInvitations: 0,
+    upcomingInterviews: 0,
+    applications: [],
+    recommendedJobs: [],
+    skillSuggestions: [],
+    roadmap: null,
+  });
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
   const navigate = useNavigate();
   const { pathname } = useLocation();
+
+  const loadDashboard = useCallback(async () => {
+    const token = getJobSeekerProfileToken();
+    if (!token) {
+      setDashboardLoading(false);
+      setDashboardError("Please sign in again to load your dashboard.");
+      return;
+    }
+
+    setDashboardLoading(true);
+    setDashboardError("");
+
+    try {
+      const [profileResult, skillsResult, applicationsResult, jobsResult, invitationsResult] =
+        await Promise.all([
+          fetchJobSeekerProfile(token),
+          getSkills(),
+          fetchMyApplications(token),
+          fetchJobs(token),
+          fetch(
+            `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/jobseeker/invitations`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          ).then(async (response) => ({
+            ok: response.ok,
+            data: await response.json().catch(() => ({})),
+          })),
+        ]);
+
+      if (!profileResult.response.ok) {
+        throw new Error(profileResult.data.message || "Unable to load your profile.");
+      }
+      if (!skillsResult.ok) {
+        throw new Error(skillsResult.data.message || "Unable to load your skills.");
+      }
+      if (!applicationsResult.res.ok) {
+        throw new Error(applicationsResult.data.message || "Unable to load your applications.");
+      }
+      if (!jobsResult.res.ok) {
+        throw new Error(jobsResult.data.message || "Unable to load jobs.");
+      }
+
+      const profile = profileResult.data.profile || {};
+      const skillRows = Array.isArray(skillsResult.data.skills)
+        ? skillsResult.data.skills
+        : [];
+      const applications = Array.isArray(applicationsResult.data.applications)
+        ? applicationsResult.data.applications
+        : [];
+      const openJobs = Array.isArray(jobsResult.data.jobs)
+        ? jobsResult.data.jobs
+        : [];
+      const invitations = invitationsResult.ok && Array.isArray(invitationsResult.data.invitations)
+        ? invitationsResult.data.invitations
+        : [];
+
+      const skills = skillRows.map((skill) => skill.skill_name).filter(Boolean);
+      const skillProofs = skillRows.map((skill) => ({
+        id: skill._id,
+        name: skill.skill_name,
+        evidenceCount: Array.isArray(skill.evidence) ? skill.evidence.length : 0,
+        evidence: skill.evidence || [],
+      }));
+      const verifiedSkills = skillProofs.filter(
+        (skill) => skill.evidenceCount > 0
+      ).length;
+
+      const normalizedApplications = applications.map((application) => {
+        const rawStatus = String(application.status || "").toLowerCase();
+        let status = "applied";
+        if (rawStatus === "shortlisted" || rawStatus === "in_review") status = "in_review";
+        if (rawStatus === "accepted") status = "accepted";
+        if (rawStatus === "rejected") status = "rejected";
+
+        return {
+          id: application.id,
+          jobTitle: application.jobTitle || application.job?.title || "Job",
+          company:
+            application.companyName ||
+            application.company?.company_name ||
+            "Company",
+          appliedDate: application.appliedAt || application.applied_date,
+          status,
+        };
+      });
+
+      const underReview = normalizedApplications.filter(
+        (application) => application.status === "in_review"
+      ).length;
+
+      const now = Date.now();
+      const pendingInvitations = invitations.filter(
+        (invitation) =>
+          String(invitation.status).toLowerCase() === "pending" &&
+          (!invitation.deadline || new Date(invitation.deadline).getTime() >= now)
+      ).length;
+      const upcomingInterviews = invitations.filter(
+        (invitation) =>
+          String(invitation.status).toLowerCase() === "accepted" &&
+          (!invitation.deadline || new Date(invitation.deadline).getTime() >= now)
+      ).length;
+
+      const normalizedSkills = skills.map((skill) => skill.toLowerCase());
+      const demand = new Map();
+      openJobs.forEach((job) => {
+        (Array.isArray(job.skills) ? job.skills : []).forEach((skill) => {
+          const name = String(skill).trim();
+          if (name) demand.set(name, (demand.get(name) || 0) + 1);
+        });
+      });
+
+      const skillSuggestions = [...demand.entries()]
+        .filter(([skill]) => !normalizedSkills.includes(skill.toLowerCase()))
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([name, count]) => ({
+          name,
+          reason: `Requested in ${count} open ${count === 1 ? "job" : "jobs"}`,
+        }));
+
+      const recommendedJobs = openJobs
+        .map((job) => {
+          const jobSkills = Array.isArray(job.skills) ? job.skills : [];
+          const matchingSkills = jobSkills.filter((skill) =>
+            normalizedSkills.includes(String(skill).toLowerCase())
+          );
+          const postedDate = job.createdAt ? new Date(job.createdAt) : null;
+          const daysAgo = postedDate
+            ? Math.max(0, Math.floor((now - postedDate.getTime()) / 86400000))
+            : null;
+
+          return {
+            id: job._id,
+            title: job.title,
+            company: job.companyName || "Company",
+            location: job.location || "Location not specified",
+            salary: job.salary || "",
+            postedTime:
+              daysAgo === null
+                ? "Recently posted"
+                : daysAgo === 0
+                  ? "Today"
+                  : `${daysAgo} day${daysAgo === 1 ? "" : "s"} ago`,
+            type: job.jobType || job.workMode || "Job",
+            skills: jobSkills,
+            description: job.description || "No description provided.",
+            match: matchingSkills.length > 0 ? "Strong" : "Available",
+          };
+        })
+        .sort((a, b) => {
+          const rank = { Strong: 0, Available: 1 };
+          return rank[a.match] - rank[b.match];
+        })
+        .slice(0, 6);
+
+      setDashboardUser({
+        name: profile.full_name || authUser?.name || propUser?.name || "there",
+        isFirstLogin: false,
+        profileStrength: Number(profile.profileStrength || 0),
+        profileCompletionProgress: Number(profile.profileStrength || 0),
+        totalSkills: skillRows.length,
+        verifiedSkills,
+        skills,
+        skillProofs,
+        targetJobTitle: profile.target_job_title || "",
+        totalApplications: normalizedApplications.length,
+        underReview,
+        pendingInvitations,
+        upcomingInterviews,
+        applications: normalizedApplications,
+        recommendedJobs,
+        skillSuggestions,
+        roadmap: null,
+      });
+    } catch (error) {
+      setDashboardError(error.message || "Unable to load your dashboard.");
+    } finally {
+      setDashboardLoading(false);
+    }
+  }, [authUser?.name, propUser?.name]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
   const normalizedPath =
     pathname.length > 1 && pathname.endsWith("/")
@@ -108,6 +273,18 @@ export default function JobSeekerLayout({ user = DEFAULT_JOB_SEEKER_USER }) {
     navigate(destination, state ? { state } : undefined);
   };
 
+  const handleApplyJob = async (job) => {
+    const token = getJobSeekerProfileToken();
+    if (!token) return;
+
+    try {
+      await submitApplication(job.id, token);
+      await loadDashboard();
+    } catch (error) {
+      setDashboardError(error.message || "Unable to submit application.");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF8F5] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 lg:flex-row lg:items-start">
@@ -132,7 +309,37 @@ export default function JobSeekerLayout({ user = DEFAULT_JOB_SEEKER_USER }) {
             </button>
           </div>
 
-          <Outlet context={{ user, onNavigate: handleNavigate }} />
+          {dashboardError && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+            >
+              {dashboardError}
+            </div>
+          )}
+
+          {dashboardLoading ? (
+            <div className="space-y-4" aria-label="Loading dashboard">
+              <div className="h-28 animate-pulse rounded-2xl border border-stone-200 bg-white" />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {[0, 1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="h-32 animate-pulse rounded-2xl border border-stone-200 bg-white"
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            <Outlet
+              context={{
+                user: dashboardUser,
+                onNavigate: handleNavigate,
+                onApplyJob: handleApplyJob,
+                refreshDashboard: loadDashboard,
+              }}
+            />
+          )}
         </div>
       </div>
     </div>

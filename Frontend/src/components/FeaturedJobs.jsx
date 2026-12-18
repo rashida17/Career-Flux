@@ -9,12 +9,13 @@ import {
 } from "lucide-react";
 import JobCard from "./JobCard";
 import Dropdown from "./Dropdown";
-import { JobDetailsPopup } from "../pages/MyPostedJobs";
+import JobDetailsModal from "./JobDetailsModal";
 import {
   categoryKeywords,
   TYPE_LABELS,
   HIGH_SALARY_MONTHLY_PKR,
 } from "../data/jobs";
+import { normalizeJob } from "../utils/jobUtils";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -33,34 +34,11 @@ const getSalaryAmount = (salary) => {
   return numbers.length ? Math.max(...numbers) : 0;
 };
 
-// Convert database job into the format used by shared JobCard and popup.
-const formatJob = (job) => {
-  const skills = Array.isArray(job.skills) ? job.skills : [];
-
-  const createdDate = job.createdAt
-    ? new Date(job.createdAt)
-    : new Date();
-
-  const postedDaysAgo = Math.max(
-    0,
-    Math.floor((Date.now() - createdDate.getTime()) / 86400000)
-  );
-
-  const type = job.jobType?.toLowerCase().replace(/\s+/g, "-") || "";
-
-  return {
-    ...job,
-    id: job._id,
-    company: job.companyName || job.employer?.name || "Company",
-    logoUrl: job.companyLogo || "",
-    type,
-    level: job.experience || "Not specified",
-    skills,
-    salary: job.salary || "",
-    postedDaysAgo,
-    about: job.description || "",
-    requirements: skills,
-  };
+// Timestamp used for sorting. Missing/invalid dates sort as oldest
+// instead of producing NaN (which breaks Array.sort ordering).
+const getCreatedTime = (job) => {
+  const time = job?.createdAt ? new Date(job.createdAt).getTime() : NaN;
+  return Number.isFinite(time) ? time : 0;
 };
 
 const QUICK_FILTERS = [
@@ -104,13 +82,18 @@ const scoreJob = (job, query) => {
 };
 
 const sorters = {
-  newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+  newest: (a, b) => getCreatedTime(b) - getCreatedTime(a),
   relevant: (query) => (a, b) => scoreJob(b, query) - scoreJob(a, query),
   paid: (a, b) => getSalaryAmount(b.salary) - getSalaryAmount(a.salary),
   paidLow: (a, b) => getSalaryAmount(a.salary) - getSalaryAmount(b.salary),
 };
 
-export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
+export default function FeaturedJobs({
+  search = {},
+  onClear = () => {},
+  onApply = () => {},
+  onBrowseAll = () => {},
+}) {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -118,6 +101,11 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
   const [sortBy, setSortBy] = useState("newest");
   const [activeFilter, setActiveFilter] = useState("All Jobs");
   const [selectedJob, setSelectedJob] = useState(null);
+  const [savedJobs, setSavedJobs] = useState([]);
+
+  // Read search values as primitives so the memo below doesn't
+  // recompute every render when the parent passes a new object.
+  const { query = "", location = "", category = "" } = search || {};
 
   // Fetch all open jobs from the database.
   useEffect(() => {
@@ -132,13 +120,18 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
           signal: controller.signal,
         });
 
-        const data = await response.json();
+        // A server/proxy error may return HTML instead of JSON.
+        const data = await response.json().catch(() => null);
 
         if (!response.ok) {
-          throw new Error(data.message || "Failed to load jobs.");
+          throw new Error(data?.message || "Failed to load jobs.");
         }
 
-        const formattedJobs = (data.jobs || []).map(formatJob);
+        if (!data) {
+          throw new Error("Unexpected response from the server.");
+        }
+
+        const formattedJobs = (data.jobs || []).map(normalizeJob);
         setJobs(formattedJobs);
       } catch (err) {
         if (err.name !== "AbortError") {
@@ -164,18 +157,15 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
   const openJob = (job) => setSelectedJob(job);
   const closeJob = useCallback(() => setSelectedJob(null), []);
 
-  // Apply action will be connected to login/application flow next.
-  const handleApply = (job) => {
-    alert(
-      `Apply for: ${job.title}\n\nLogin and application functionality will be connected next.`
+  const handleToggleSave = (jobId) => {
+    setSavedJobs((previous) =>
+      previous.includes(jobId)
+        ? previous.filter((id) => id !== jobId)
+        : [...previous, jobId]
     );
   };
 
   const visibleJobs = useMemo(() => {
-    const query = search.query || "";
-    const location = search.location || "";
-    const category = search.category || "";
-
     const chip =
       QUICK_FILTERS.find((filter) => filter.label === activeFilter) ||
       QUICK_FILTERS[0];
@@ -223,10 +213,10 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
     const sorter =
       sortBy === "relevant"
         ? sorters.relevant(query)
-        : sorters[sortBy];
+        : sorters[sortBy] || sorters.newest;
 
     return [...filtered].sort(sorter);
-  }, [jobs, sortBy, activeFilter, search]);
+  }, [jobs, sortBy, activeFilter, query, location, category]);
 
   return (
     <section
@@ -248,7 +238,6 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
             >
               Latest jobs
             </h2>
-
             <p className="mt-1.5 max-w-xl text-sm leading-6 text-stone-500">
               Fresh roles where your skills can make a difference.
             </p>
@@ -295,17 +284,20 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
           </div>
         </div>
 
-        {/* Results counter */}
-        <p
-          aria-live="polite"
-          className="mb-4 flex items-center gap-2 text-xs font-medium text-stone-500"
-        >
-          <span
-            className="h-1.5 w-1.5 rounded-full bg-teal-500"
-            aria-hidden="true"
-          />
-          Showing {visibleJobs.length} of {jobs.length} open jobs
-        </p>
+        {/* Results counter (hidden while loading or on error so it never
+            announces a misleading "0 of 0") */}
+        {!loading && !error && (
+          <p
+            aria-live="polite"
+            className="mb-4 flex items-center gap-2 text-xs font-medium text-stone-500"
+          >
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-teal-500"
+              aria-hidden="true"
+            />
+            Showing {visibleJobs.length} of {jobs.length} open jobs
+          </p>
+        )}
 
         {/* Loading */}
         {loading ? (
@@ -350,6 +342,8 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
                 <JobCard
                   job={job}
                   onView={openJob}
+                  isSaved={savedJobs.includes(job.id)}
+                  onToggleSave={handleToggleSave}
                 />
               </li>
             ))}
@@ -360,9 +354,7 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
         <div className="mt-8 text-center">
           <button
             type="button"
-            onClick={() =>
-              alert("Connect this button to your complete jobs listing page.")
-            }
+            onClick={onBrowseAll}
             className="group inline-flex items-center gap-2.5 rounded-full border border-brand-200 bg-brand-50/90 px-6 py-2.5 text-sm font-semibold text-brand-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-600 hover:bg-brand-600 hover:text-white hover:shadow-md hover:shadow-brand-600/20 active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
           >
             <span>Browse all jobs</span>
@@ -371,12 +363,13 @@ export default function FeaturedJobs({ search = {}, onClear = () => {} }) {
         </div>
       </div>
 
-      {/* Reused Employer Job Details Popup */}
+      {/* Job details popup */}
       {selectedJob && (
-        <JobDetailsPopup
+        <JobDetailsModal
           job={selectedJob}
-          mode="home"
-          onApply={handleApply}
+          isSaved={savedJobs.includes(selectedJob.id)}
+          onToggleSave={handleToggleSave}
+          onApply={onApply}
           onClose={closeJob}
         />
       )}

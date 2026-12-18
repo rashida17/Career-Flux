@@ -9,7 +9,13 @@ import AuthLayout, {
   GoogleButton,
   Divider,
 } from "../components/AuthLayout";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useSearchParams,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 // Address of the Node/Express backend
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -79,6 +85,9 @@ const RESEND_SECONDS = 60;
 
 export default function SignUp() {
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { dashboardForRole } = useAuth();
   const type = params.get("type") || params.get("role");
   const role =
     type === "employer" || type === "provider" ? "employer" : "seeker";
@@ -86,10 +95,9 @@ export default function SignUp() {
   const setRole = (r) =>
     setParams(
       { type: r === "employer" ? "employer" : "jobseeker" },
-      { replace: true },
+      { replace: true, state: location.state },
     );
 
-  const navigate = useNavigate();
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -130,12 +138,6 @@ export default function SignUp() {
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  // auto-verify as soon as the 6th digit is typed
-  useEffect(() => {
-    if (form.otp.length === 6 && otpSent && !verified) verifyOtp();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.otp]);
-
   const problems = passwordProblems(form.password);
   const showPwMessage =
     pwTouched && form.password.length > 0 && problems.length > 0;
@@ -162,13 +164,19 @@ export default function SignUp() {
   const finish = (data) => {
     localStorage.setItem("careerFluxToken", data.token);
     localStorage.setItem("careerFluxUser", JSON.stringify(data.user));
+    sessionStorage.removeItem("careerFluxToken");
+    sessionStorage.removeItem("careerFluxUser");
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     window.dispatchEvent(new Event("careerFluxAuthChange"));
     navigate(
-      data.user.role === "employer"
-        ? "/employerdashboard"
-        : "/jobseekerdashboard",
+      location.state?.from || dashboardForRole(data.user.role),
+      {
+        replace: true,
+        state: location.state?.from
+          ? location.state?.fromState
+          : undefined,
+      }
     );
   };
 
@@ -209,6 +217,15 @@ export default function SignUp() {
       setVerifying(false);
     }
   };
+
+  // Auto-verify when the sixth digit is entered.
+  useEffect(() => {
+    if (form.otp.length === 6 && otpSent && !verified) {
+      const timer = setTimeout(() => verifyOtp(), 0);
+      return () => clearTimeout(timer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.otp]);
 
   const googleSignup = async (credential) => {
     setError("");
@@ -272,12 +289,24 @@ export default function SignUp() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/login" className="font-bold text-brand">
+          <Link
+            to="/login"
+            state={location.state}
+            className="font-bold text-brand"
+          >
             Sign in
           </Link>
         </>
       }
     >
+      {location.state?.accessMessage && (
+        <p
+          role="status"
+          className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700"
+        >
+          {location.state.accessMessage}
+        </p>
+      )}
       <GoogleButton onCredential={googleSignup} />
       <Divider>or continue with email</Divider>
 

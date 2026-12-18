@@ -12,6 +12,8 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Logout from "./Logout";
 import RoleSelectModal from "./RoleSelectModal";
+import { useAuth } from "../context/AuthContext";
+import { getBrowseJobsPath } from "../utils/jobSeekerNavigation";
 
 // ==========================================
 // CONSTANTS & HELPERS
@@ -22,7 +24,7 @@ const API_BASE_URL =
 
 const DEFAULT_NAV_LINKS = [
   { href: "/#home", id: "home", label: "Home" },
-  { href: "/#jobs", id: "jobs", label: "Jobs" },
+  { href: "/jobs", id: "jobs", label: "Jobs" },
   { href: "/#about", id: "about", label: "About Us" },
 ];
 
@@ -32,6 +34,11 @@ const PROFILE_LINKS = [
   { label: "Account Settings", id: "settings", icon: Settings },
 ];
 
+const focusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2";
+
+// Fallback readers (from File 1). AuthContext is the primary source;
+// these are used only when the context has no token / user yet.
 const getAuthToken = () =>
   localStorage.getItem("careerFluxToken") ||
   sessionStorage.getItem("careerFluxToken") ||
@@ -54,8 +61,67 @@ const getStoredUser = () => {
   }
 };
 
-const focusRingClass =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2";
+// Storage keys that matter for the auth fallback (used to filter the
+// cross-tab `storage` event so unrelated keys don't trigger re-syncs).
+const AUTH_STORAGE_KEYS = ["careerFluxToken", "careerFluxUser", "token"];
+
+// Role-specific fallback dashboards. Used only when AuthContext's
+// dashboardForRole() does not return a valid route.
+const FALLBACK_DASHBOARD_PATHS = {
+  admin: "/admin",
+  employer: "/employerdashboard",
+  jobseeker: "/jobseekerdashboard",
+};
+
+const isValidRoute = (path) =>
+  typeof path === "string" && path.startsWith("/") && path.length > 1;
+
+const resolveDashboardPath = (role, dashboardForRole) => {
+  let path = null;
+  try {
+    path = dashboardForRole?.(role);
+  } catch (error) {
+    console.error("dashboardForRole failed:", error);
+  }
+
+  if (isValidRoute(path)) return path;
+
+  return (
+    FALLBACK_DASHBOARD_PATHS[role] || FALLBACK_DASHBOARD_PATHS.jobseeker
+  );
+};
+
+// Used to avoid replacing state with an identical value (prevents
+// needless re-renders and profile re-fetches on repeated sync events).
+const isSameValue = (a, b) => {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+};
+
+// ==========================================
+// LOGO (standalone component, from File 2)
+// ==========================================
+
+function HeaderLogo({ isAuthenticated, onDashboard, navigate }) {
+  return (
+    <button
+      type="button"
+      onClick={() => (isAuthenticated ? onDashboard() : navigate("/"))}
+      className={`group flex shrink-0 items-center rounded-xl text-left ${focusRingClass}`}
+      aria-label="CareerFlux home"
+    >
+      <img
+        src="/CareerFlux-logo-transparent.png"
+        alt="CareerFlux"
+        className="h-9 w-auto max-w-[155px] object-contain transition-transform duration-200 group-hover:scale-[1.03] sm:h-10 sm:max-w-[175px]"
+      />
+    </button>
+  );
+}
 
 // ==========================================
 // MAIN HEADER COMPONENT
@@ -73,9 +139,19 @@ export default function Header({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const {
+    user: authUser,
+    token: authToken,
+    role: authRole,
+    status,
+    showNotice,
+    dashboardForRole,
+  } = useAuth();
 
   // State
   const [storedUser, setStoredUser] = useState(() => getStoredUser());
+  const [storedToken, setStoredToken] = useState(() => getAuthToken());
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
   const [profileData, setProfileData] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -85,22 +161,53 @@ export default function Header({
 
   const dropdownRef = useRef(null);
 
-  // Derive active user (prop takes priority, falls back to storage)
-  const user = userProp !== undefined ? userProp : storedUser;
-  const isAuthenticated = Boolean(user);
+  // An explicit "unauthenticated" state from AuthContext always wins:
+  // stored data is never used as a fallback in that case.
+  const authBlocked = status === "unauthenticated";
+
+  // Token: AuthContext first, then stored token (fallback only)
+  const token = authToken || (authBlocked ? null : storedToken);
+
+  // User: prop > AuthContext > stored user (fallback only)
+  const user =
+    userProp !== undefined
+      ? userProp
+      : authUser || (authBlocked ? null : storedUser);
+
+  // Primitive flag so profile fetching doesn't re-run when only the
+  // identity of the user object changes.
+  const hasUser = Boolean(user);
+
+  // Authenticated check
+  // - prop wins if provided
+  // - AuthContext status is the main signal
+  // - stored-user fallback applies only when the context has not
+  //   explicitly said "unauthenticated"
+  const isAuthenticated =
+    userProp !== undefined
+      ? Boolean(userProp)
+      : status === "authenticated" ||
+        (status === "checking" && Boolean(user && token)) ||
+        (!authBlocked && !authUser && Boolean(storedUser && token));
 
   const rawRole =
     roleProp ||
     user?.role ||
     user?.userType ||
     user?.type ||
+    authRole ||
     "jobseeker";
-  const normalizedRole = rawRole === "provider" ? "employer" : rawRole;
+  const roleKey = String(rawRole).toLowerCase();
+  const normalizedRole = roleKey === "provider" ? "employer" : roleKey;
   const isEmployer = normalizedRole === "employer";
 
-  const dashboardPath = isEmployer
-    ? "/employerdashboard"
-    : "/jobseekerdashboard";
+  // Dashboard path: AuthContext helper first (if it returns a valid route),
+  // otherwise a role-specific fallback. Admins never fall back to the
+  // job seeker dashboard.
+  const dashboardPath = resolveDashboardPath(
+    normalizedRole,
+    dashboardForRole
+  );
 
   const displayName =
     profileData?.full_name ||
@@ -147,12 +254,11 @@ export default function Header({
 
   const fetchProfile = useCallback(
     async (signal) => {
-      if (!user) {
+      if (!hasUser) {
         setProfileData(null);
         return;
       }
 
-      const token = getAuthToken();
       if (!token) {
         setProfileData(null);
         return;
@@ -180,6 +286,7 @@ export default function Header({
 
         if (res.ok) {
           const data = await res.json();
+          if (signal?.aborted) return;
           setProfileData(
             data.profile || data.employer || data.data || data || null
           );
@@ -192,30 +299,73 @@ export default function Header({
         }
       }
     },
-    [user, normalizedRole]
+    [hasUser, normalizedRole, token]
   );
 
+  // Profile fetch + profile-update listener
   useEffect(() => {
-    const controller = new AbortController();
-    fetchProfile(controller.signal);
+    let controller = new AbortController();
 
-    const handleProfileUpdate = () => fetchProfile();
-    const handleAuthChange = () => setStoredUser(getStoredUser());
+    // Each load cancels the previous in-flight request so an older
+    // response can never overwrite a newer one.
+    const loadProfile = () => {
+      controller.abort();
+      controller = new AbortController();
+      fetchProfile(controller.signal);
+    };
 
+    const profileRequest = setTimeout(loadProfile, 0);
+
+    const handleProfileUpdate = () => loadProfile();
     window.addEventListener("careerFluxProfileUpdate", handleProfileUpdate);
-    window.addEventListener("careerFluxAuthChange", handleAuthChange);
-    window.addEventListener("storage", handleAuthChange);
 
     return () => {
+      clearTimeout(profileRequest);
       controller.abort();
       window.removeEventListener(
         "careerFluxProfileUpdate",
         handleProfileUpdate
       );
-      window.removeEventListener("careerFluxAuthChange", handleAuthChange);
-      window.removeEventListener("storage", handleAuthChange);
     };
   }, [fetchProfile]);
+
+  // Auth-change listeners keep the stored-user/token fallback in sync
+  // after login/logout events (same tab) and across tabs. State is only
+  // replaced when the stored value actually changed.
+  useEffect(() => {
+    const syncStoredAuth = () => {
+      const nextUser = getStoredUser();
+      const nextToken = getAuthToken();
+      setStoredUser((prev) => (isSameValue(prev, nextUser) ? prev : nextUser));
+      setStoredToken((prev) => (prev === nextToken ? prev : nextToken));
+    };
+
+    const handleAuthChange = () => syncStoredAuth();
+
+    const handleStorage = (event) => {
+      // event.key is null when storage is cleared entirely
+      if (event.key === null || AUTH_STORAGE_KEYS.includes(event.key)) {
+        syncStoredAuth();
+      }
+    };
+
+    window.addEventListener("careerFluxAuthChange", handleAuthChange);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener("careerFluxAuthChange", handleAuthChange);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
+
+  // When AuthContext explicitly reports "unauthenticated", drop the stored
+  // fallback so stale data can't resurface later.
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      setStoredUser(null);
+      setStoredToken(null);
+    }
+  }, [status]);
 
   // ==========================================
   // CLOSE MENUS ON OUTSIDE CLICK OR ESCAPE
@@ -287,12 +437,22 @@ export default function Header({
 
     if (id === "dashboard") {
       navigate(dashboardPath);
+    } else if (id === "profile") {
+      if (normalizedRole === "jobseeker") {
+        navigate("/jobseekerdashboard/profile");
+      } else if (normalizedRole === "employer") {
+        navigate("/employerdashboard/employer-profile");
+      } else {
+        showNotice?.("There is no separate profile page for this account.");
+      }
     } else if (id === "home") {
       navigate("/#home");
     } else if (id === "jobs") {
-      navigate("/#jobs");
+      navigate(getBrowseJobsPath(normalizedRole, isAuthenticated, status));
     } else if (id === "about") {
       navigate("/#about");
+    } else if (id === "settings") {
+      showNotice?.("Account Settings is not available yet.");
     }
   };
 
@@ -305,31 +465,14 @@ export default function Header({
 
     if (onSearch) {
       onSearch(query);
+    } else if (isEmployer) {
+      navigate(
+        `/employerdashboard/search-candidates?search=${encodeURIComponent(query)}`
+      );
     } else {
       navigate(`/jobs?search=${encodeURIComponent(query)}`);
     }
   };
-
-  // ==========================================
-  // SHARED LOGO
-  // ==========================================
-
-  const Logo = () => (
-    <button
-      type="button"
-      onClick={() =>
-        isAuthenticated ? handleNavigate("dashboard") : navigate("/")
-      }
-      className={`group flex shrink-0 items-center rounded-xl text-left ${focusRingClass}`}
-      aria-label="CareerFlux home"
-    >
-      <img
-        src="/CareerFlux-logo-transparent.png"
-        alt="CareerFlux"
-        className="h-9 w-auto max-w-[155px] object-contain transition-transform duration-200 group-hover:scale-[1.03] sm:h-10 sm:max-w-[175px]"
-      />
-    </button>
-  );
 
   // ==========================================
   // GUEST HEADER
@@ -340,7 +483,11 @@ export default function Header({
       <>
         <header className="sticky top-0 z-50 border-b border-stone-200/70 bg-white/95 backdrop-blur-md">
           <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <Logo />
+            <HeaderLogo
+              isAuthenticated={isAuthenticated}
+              onDashboard={() => handleNavigate("dashboard")}
+              navigate={navigate}
+            />
 
             {/* Desktop Navigation */}
             <nav
@@ -451,7 +598,11 @@ export default function Header({
   return (
     <header className="sticky top-0 z-50 border-b border-stone-200/70 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Logo />
+        <HeaderLogo
+          isAuthenticated={isAuthenticated}
+          onDashboard={() => handleNavigate("dashboard")}
+          navigate={navigate}
+        />
 
         {/* Authenticated Desktop Navigation */}
         <nav
@@ -570,11 +721,12 @@ export default function Header({
               aria-expanded={profileOpen}
               aria-label="Open user profile menu"
             >
-              {avatarUrl ? (
+              {avatarUrl && failedAvatarUrl !== avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={`${displayName}'s profile`}
                   className="h-8 w-8 rounded-full object-cover"
+                  onError={() => setFailedAvatarUrl(avatarUrl)}
                 />
               ) : (
                 <span className="flex h-8 w-8 items-center justify-center rounded-full border border-brand-500/20 bg-brand-50 text-brand-500">
@@ -637,6 +789,7 @@ export default function Header({
                   }}
                   onAfterLogout={() => {
                     setStoredUser(null);
+                    setStoredToken(null);
                     setProfileData(null);
                     onLogout?.();
                   }}

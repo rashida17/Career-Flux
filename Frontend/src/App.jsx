@@ -1,5 +1,7 @@
 
 import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import RequireRole from "./routes/RequireRole";
 
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -17,8 +19,15 @@ import CompanyProfile from "./pages/CompanyProfile";
 import {
   jobSeekerRoutes,
   jobSeekerStandaloneRoutes,
+  publicJobRoutes,
 } from "./routes/jobSeekerRoutes";
 
+// Role-based route protection
+const protect = (role, element) => (
+  <RequireRole roles={[role]}>{element}</RequireRole>
+);
+
+// Public company profile without employer sidebar
 function PublicCompanyProfileRoute() {
   const { companyId } = useParams();
 
@@ -32,116 +41,129 @@ function PublicCompanyProfileRoute() {
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="flex min-h-screen flex-col">
-        <Header />
+      <AuthProvider>
+        <div className="flex min-h-screen flex-col">
+          <Header />
 
-        <main className="flex flex-1 flex-col">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<SignUp />} />
+          <main className="flex flex-1 flex-col">
+            <Routes>
+              {/* Public Routes */}
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<SignUp />} />
 
-            {/* Admin */}
-            <Route path="/admin" element={<AdminDashboard />} />
+              {/* Public Job Routes */}
+              {publicJobRoutes}
 
-            <Route
-              path="/admin/manage-accounts"
-              element={<ManageAccountsPage />}
-            />
+              {/* Admin Routes */}
+              <Route
+                path="/admin"
+                element={protect("admin", <AdminDashboard />)}
+              />
 
-            <Route
-              path="/admin/company-verification"
-              element={<AdminCompanyVerification />}
-            />
+              <Route
+                path="/admin/manage-accounts"
+                element={protect("admin", <ManageAccountsPage />)}
+              />
 
-            {/* Employer */}
-            <Route
-              path="/employerdashboard"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/admin/company-verification"
+                element={protect("admin", <AdminCompanyVerification />)}
+              />
 
-            <Route
-              path="/employer"
-              element={<EmployerDashboard />}
-            />
+              {/* Employer Routes */}
+              <Route
+                path="/employerdashboard"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/employer-profile"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employer"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/company-profile"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/employer-profile"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/company-public-profile"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/company-profile"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            {/* Employer company profile with sidebar */}
-            <Route
-              path="/employerdashboard/company/:companyId"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/company-public-profile"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/verification"
-              element={<EmployerDashboard />}
-            />
+              {/* Employer Company Profile with Sidebar */}
+              <Route
+                path="/employerdashboard/company/:companyId"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/post-job"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/verification"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/my-posted-jobs"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/post-job"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/all-applications"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/my-posted-jobs"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/search-candidates"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/all-applications"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/employerdashboard/reports-complaints"
-              element={<EmployerDashboard />}
-            />
+              <Route
+                path="/employerdashboard/search-candidates"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/post-job"
-              element={<EmployerDashboard initialTab="Post a Job" />}
-            />
+              <Route
+                path="/employerdashboard/reports-complaints"
+                element={protect("employer", <EmployerDashboard />)}
+              />
 
-            <Route
-              path="/reports-complaints"
-              element={
-                <EmployerDashboard initialTab="Reports & Complaints" />
-              }
-            />
+              <Route
+                path="/post-job"
+                element={protect(
+                  "employer",
+                  <EmployerDashboard initialTab="Post a Job" />
+                )}
+              />
 
-            {/* Public company profile without employer sidebar */}
-            <Route
-              path="/company/:companyId"
-              element={<PublicCompanyProfileRoute />}
-            />
+              <Route
+                path="/reports-complaints"
+                element={protect(
+                  "employer",
+                  <EmployerDashboard initialTab="Reports & Complaints" />
+                )}
+              />
 
-            {/* Job Seeker */}
-            {jobSeekerRoutes}
-            {jobSeekerStandaloneRoutes}
-          </Routes>
-        </main>
+              {/* Public Company Profile without Employer Sidebar */}
+              <Route
+                path="/company/:companyId"
+                element={<PublicCompanyProfileRoute />}
+              />
 
-        <Footer />
-      </div>
+              {/* Job Seeker Routes */}
+              {jobSeekerRoutes}
+              {jobSeekerStandaloneRoutes}
+            </Routes>
+          </main>
+
+          <Footer />
+        </div>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

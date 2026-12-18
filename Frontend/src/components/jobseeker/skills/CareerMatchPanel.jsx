@@ -86,20 +86,12 @@ const ROLE_CATALOG = [
   },
 ];
 
-const mockAiMatch = (role) => {
+const matchCareerRole = (role) => {
   const q = role.trim().toLowerCase();
   const found = ROLE_CATALOG.find((r) => r.keys.some((k) => q.includes(k)));
-  return new Promise((resolve) =>
-    setTimeout(
-      () =>
-        resolve(
-          found
-            ? { roleTitle: found.title, requiredSkills: found.skills }
-            : { roleTitle: null, requiredSkills: [] }
-        ),
-      650
-    )
-  );
+  return found
+    ? { roleTitle: found.title, requiredSkills: found.skills }
+    : { roleTitle: null, requiredSkills: [] };
 };
 
 export default function CareerMatchPanel({
@@ -135,7 +127,7 @@ export default function CareerMatchPanel({
     setAiStatus("loading");
     const myId = ++searchId.current;
     try {
-      const res = await mockAiMatch(value);
+      const res = await Promise.resolve(matchCareerRole(value));
       if (myId !== searchId.current) return;
       setAiResult(res);
       setAiStatus(res.roleTitle ? "done" : "unknown");

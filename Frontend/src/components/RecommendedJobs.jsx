@@ -10,44 +10,9 @@ import {
   BriefcaseBusiness,
 } from "lucide-react";
 
-const defaultJobs = [
-  {
-    id: 1,
-    title: "Frontend Developer Intern",
-    company: "Tech Solutions",
-    location: "Lahore, Pakistan",
-    salary: "PKR 25,000 - 35,000",
-    postedTime: "2 days ago",
-    type: "Internship",
-    description:
-      "We are looking for a passionate Frontend Developer Intern with basic knowledge of React, JavaScript, HTML, and CSS.",
-  },
-  {
-    id: 2,
-    title: "Junior Software Engineer",
-    company: "Digital Innovations",
-    location: "Remote",
-    salary: "PKR 50,000 - 70,000",
-    postedTime: "1 day ago",
-    type: "Full Time",
-    description:
-      "Join our development team as a Junior Software Engineer. You will work on web applications and collaborate with experienced developers.",
-  },
-  {
-    id: 3,
-    title: "QA Engineering Intern",
-    company: "Software House",
-    location: "Islamabad, Pakistan",
-    salary: "PKR 20,000 - 30,000",
-    postedTime: "3 days ago",
-    type: "Internship",
-    description:
-      "Looking for a QA Engineering Intern interested in software testing, test cases, and quality assurance.",
-  },
-];
-
 function CompanyAvatar({ company }) {
-  const initials = company
+  const safeCompany = String(company || "Company");
+  const initials = safeCompany
     .split(" ")
     .slice(0, 2)
     .map((word) => word[0])
@@ -72,7 +37,7 @@ function JobMeta({ icon: Icon, children }) {
 
 export default function RecommendedJobs({
   user,
-  jobs = defaultJobs,
+  jobs = [],
   onNavigate,
   onApplyJob,
 }) {
@@ -81,7 +46,7 @@ export default function RecommendedJobs({
   const [appliedJobs, setAppliedJobs] = useState([]);
 
   const hasUserSkills = user?.skills?.length > 0;
-  const hasCv = Boolean(user?.cv || user?.resume);
+  const hasCv = true;
 
   const handleApplyClick = (e, job) => {
     e.stopPropagation();

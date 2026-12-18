@@ -90,6 +90,7 @@ export const searchCandidates = async (req, res) => {
       and.push({
         $or: [
           { full_name: r },
+          { target_role: r },
           { target_job_title: r },
           { "experience.title": r },
           { userId: { $in: skillUserIds } },
@@ -98,10 +99,40 @@ export const searchCandidates = async (req, res) => {
     }
 
     // "Frontend Developer (TypeScript)" -> matches "Frontend Developer"
-    if (role) and.push({ target_job_title: rx(role.replace(/\(.*?\)/g, "").trim()) });
+    if (role) {
+      const rolePattern = rx(role.replace(/\(.*?\)/g, "").trim());
+      and.push({
+        $or: [{ target_role: rolePattern }, { target_job_title: rolePattern }],
+      });
+    }
 
-    // "Lahore, Pakistan" -> matches "Lahore"
-    if (location) and.push({ location: rx(location.split(",")[0].trim()) });
+    // Match new city/country fields while retaining legacy location matching.
+    if (location) {
+      const locationParts = location.split(",").map((part) => part.trim());
+      const cityPattern = rx(locationParts[0]);
+      if (locationParts[1]) {
+        const countryPattern = rx(locationParts[1]);
+        and.push({
+          $and: [
+            { $or: [{ city: cityPattern }, { location: cityPattern }] },
+            {
+              $or: [
+                { country: countryPattern },
+                { country: { $exists: false } },
+              ],
+            },
+          ],
+        });
+      } else {
+        and.push({
+          $or: [
+            { city: cityPattern },
+            { location: cityPattern },
+            { country: cityPattern },
+          ],
+        });
+      }
+    }
 
     // Required skills: candidate must have all of them
     if (skills) {
@@ -157,11 +188,16 @@ export const searchCandidates = async (req, res) => {
       id: p._id,
       name: p.full_name,
       image: p.photo,
-      role: p.experience?.[p.experience.length - 1]?.title || p.target_job_title,
-      targetRole: p.target_job_title,
+      role:
+        p.experience?.[p.experience.length - 1]?.title ||
+        p.target_role ||
+        p.target_job_title,
+      targetRole: p.target_role || p.target_job_title,
       exp: p.is_fresher ? "Fresher" : `${p.experienceYears} yrs exp`,
       expGroup: expGroupOf(p.experienceYears),
-      location: p.location,
+      location: p.city || p.location,
+      city: p.city || p.location || "",
+      country: p.country || "Pakistan",
       skills: skillMap.get(String(p.userId)) || [],
       email: p.email,
       status: statusMap.get(String(p._id)) ?? "none",

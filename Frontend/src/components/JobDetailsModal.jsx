@@ -1,19 +1,27 @@
-
 import { useEffect, useRef, useState } from 'react';
-import { X, MapPin, Banknote, Briefcase, Clock, Check, Flag } from 'lucide-react';
+import { X, Heart, MapPin, Banknote, Briefcase, Clock, Check, Flag } from 'lucide-react';
 import LogoAvatar from './LogoAvatar';
 import { TYPE_LABELS, formatSalary, formatPosted, getStatusBadge } from '../data/jobs';
 
 const statusBadgeClass =
   'inline-flex items-center whitespace-nowrap rounded-full border border-brand-200/60 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700';
-
 const neutralBadgeClass =
   'inline-flex items-center whitespace-nowrap rounded-full border border-transparent bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700';
 
-const iconButtonClass =
-  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500';
+// Shared button shape. Colors are kept out of the base so the normal and
+// "reported" states never put two conflicting text-color classes on one element.
+const iconButtonBase =
+  'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition focus-visible:ring-2 focus-visible:ring-brand-500';
+const iconButtonClass = `${iconButtonBase} text-slate-500 hover:bg-slate-100 hover:text-slate-900`;
+const reportedButtonClass = `${iconButtonBase} cursor-default text-brand-500`;
 
-export default function JobDetailsModal({ job, onApply, onClose }) {
+export default function JobDetailsModal({
+  job,
+  isSaved = false,
+  onToggleSave,
+  onApply,
+  onClose,
+}) {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -31,7 +39,7 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
     const previouslyFocused = document.activeElement;
     const originalOverflow = document.body.style.overflow;
 
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden'; // lock page scroll behind the window
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (e) => {
@@ -42,13 +50,8 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
 
       // Keep Tab focus inside the window
       if (e.key !== 'Tab' || !dialogRef.current) return;
-
-      const focusable = dialogRef.current.querySelectorAll(
-        'button:not([disabled])'
-      );
-
+      const focusable = dialogRef.current.querySelectorAll('button:not([disabled])');
       if (focusable.length === 0) return;
-
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
 
@@ -67,7 +70,7 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
       document.removeEventListener('keydown', handleKeyDown);
       clearTimeout(toastTimerRef.current);
       document.body.style.overflow = originalOverflow;
-      previouslyFocused?.focus?.();
+      previouslyFocused?.focus?.(); // return focus to the card the user opened
     };
   }, []);
 
@@ -83,6 +86,11 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
 
     setReported(true);
     showToast('Thanks, we will review this job');
+
+    // The report button is disabled after this, so move focus to a button
+    // that stays enabled. Otherwise focus drops to <body> and escapes the
+    // modal's Tab trap.
+    closeButtonRef.current?.focus();
   };
 
   const statusBadge = getStatusBadge(job);
@@ -96,14 +104,10 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-slate-900/50"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      {/* Backdrop: click to close */}
+      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden="true" />
 
-      {/* Modal */}
+      {/* Window: a bottom sheet on phones, a centered card on larger screens */}
       <div
         ref={dialogRef}
         role="dialog"
@@ -122,21 +126,12 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
             >
               {job.title}
             </h2>
-
-            <p className="mt-0.5 text-sm text-stone-500">
-              {job.company}
-            </p>
+            <p className="mt-0.5 text-sm text-stone-500">{job.company}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              {statusBadge && (
-                <span className={statusBadgeClass}>{statusBadge}</span>
-              )}
-              <span className={neutralBadgeClass}>
-                {TYPE_LABELS[job.type] || job.type}
-              </span>
-              {job.workMode && (
-                <span className={neutralBadgeClass}>{job.workMode}</span>
-              )}
+              {statusBadge && <span className={statusBadgeClass}>{statusBadge}</span>}
+              <span className={neutralBadgeClass}>{TYPE_LABELS[job.type] || job.type}</span>
+              {job.workMode && <span className={neutralBadgeClass}>{job.workMode}</span>}
             </div>
           </div>
 
@@ -148,15 +143,9 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
               disabled={reported}
               aria-label={reported ? 'Job reported' : 'Report this job'}
               title={reported ? 'Reported' : 'Report'}
-              className={`${iconButtonClass} disabled:cursor-default disabled:hover:bg-transparent ${
-                reported ? 'text-brand-500 hover:text-brand-500' : ''
-              }`}
+              className={reported ? reportedButtonClass : iconButtonClass}
             >
-              <Flag
-                className={`h-[18px] w-[18px] ${
-                  reported ? 'fill-brand-500' : ''
-                }`}
-              />
+              <Flag className={`h-[18px] w-[18px] ${reported ? 'fill-brand-500' : ''}`} />
             </button>
 
             <button
@@ -182,18 +171,14 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
                   <Icon className="h-3.5 w-3.5" />
                   {label}
                 </dt>
-                <dd className="mt-1 text-sm font-semibold text-slate-900">
-                  {value}
-                </dd>
+                <dd className="mt-1 text-sm font-semibold text-slate-900">{value}</dd>
               </div>
             ))}
           </dl>
 
           {/* About the role */}
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">
-              About the role
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">About the role</h3>
             <p className="mt-2 text-sm leading-6 text-stone-600">
               {job.about || 'No description provided.'}
             </p>
@@ -201,13 +186,11 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
 
           {/* Requirements */}
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">
-              Requirements
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">Requirements</h3>
             <ul className="mt-3 space-y-2.5">
-              {(job.requirements || []).map((item) => (
+              {(job.requirements || []).map((item, index) => (
                 <li
-                  key={item}
+                  key={`${item}-${index}`}
                   className="flex items-start gap-2.5 text-sm text-stone-600"
                 >
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
@@ -219,13 +202,11 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
 
           {/* Skills */}
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">
-              Skills
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">Skills</h3>
             <ul className="mt-3 flex flex-wrap gap-2">
-              {(job.skills || []).map((skill) => (
+              {(job.skills || []).map((skill, index) => (
                 <li
-                  key={skill}
+                  key={`${skill}-${index}`}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700"
                 >
                   {skill}
@@ -239,22 +220,26 @@ export default function JobDetailsModal({ job, onApply, onClose }) {
         <div className="flex items-center gap-3 border-t border-stone-100 bg-white p-4 sm:px-6">
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500"
+            aria-pressed={isSaved}
+            onClick={() => onToggleSave?.(job.id)}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500"
           >
-            Cancel
+            <Heart
+              className={`h-4 w-4 ${isSaved ? 'fill-brand-500 text-brand-500' : 'text-slate-500'}`}
+            />
+            {isSaved ? 'Saved' : 'Save'}
           </button>
 
           <button
             type="button"
-            onClick={() => onApply(job)}
+            onClick={() => onApply?.(job)}
             className="flex-1 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
           >
             Apply now
           </button>
         </div>
 
-        {/* Confirmation message */}
+        {/* Confirmation message for Report. aria-live reads it aloud. */}
         <div
           aria-live="polite"
           className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center px-4"
