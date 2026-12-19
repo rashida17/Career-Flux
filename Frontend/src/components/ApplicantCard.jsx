@@ -22,12 +22,16 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
 
   const applicantName = applicant.name || "Job Seeker";
 
-  // Degree/program instead of university name
   const qualification =
     applicant.qualification ||
     applicant.degree ||
     applicant.university ||
     "Not specified";
+
+  const displayStatus =
+    applicant.status === "Accepted"
+      ? "Hired"
+      : applicant.status || "New";
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -45,9 +49,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
 
     try {
       setUpdating(true);
-
       await onStatusChange(applicant, newStatus);
-      
     } catch (error) {
       console.error("Application status update failed:", error);
     } finally {
@@ -84,9 +86,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
 
             <p className="mt-1 flex items-start gap-1 text-xs leading-5 text-slate-500">
               <GraduationCap size={14} className="mt-0.5 shrink-0" />
-              <span>
-                Qualification: {qualification}
-              </span>
+              <span>Qualification: {qualification}</span>
             </p>
 
             <p className="mt-1 text-[11px] text-slate-400">
@@ -133,7 +133,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
                     : "bg-brand-50 text-brand-700"
               }`}
             >
-              {applicant.status || "New"}
+              {displayStatus}
             </span>
           </div>
         </div>
@@ -155,7 +155,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
             options={[
               { value: "New", label: "New" },
               { value: "Shortlisted", label: "Shortlist" },
-              { value: "Accepted", label: "Accept" },
+              { value: "Accepted", label: "Hire" },
               { value: "Rejected", label: "Reject" },
             ]}
           />
@@ -173,7 +173,7 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
           >
             {updating
               ? "Updating..."
-              : `Current: ${applicant.status || "New"}`}
+              : `Current: ${displayStatus}`}
           </span>
         </div>
       </div>

@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
@@ -30,6 +31,9 @@ function ApplicationRow({ app, onRowClick }) {
 
   const wasUpdated =
     app.updated_at && app.updated_at !== app.applied_date;
+
+  const displayStatus =
+    app.status === "Accepted" ? "Hired" : app.status;
 
   return (
     <button
@@ -77,7 +81,7 @@ function ApplicationRow({ app, onRowClick }) {
       </div>
 
       <div className="flex flex-col items-end gap-1.5 md:items-start">
-        <ApplicationStatusBadge status={app.status} />
+        <ApplicationStatusBadge status={displayStatus} />
       </div>
 
       <div className="hidden justify-end md:flex">
@@ -99,6 +103,7 @@ export default function JobSeekerApplication({
     propOnNavigate ||
     outlet.onNavigate ||
     ((label, params) => console.log("Navigate:", label, params));
+
   const resolvedUserSkills =
     Array.isArray(userSkills) ? userSkills : (outlet.user?.skills || []);
 
@@ -125,21 +130,27 @@ export default function JobSeekerApplication({
   const tabList = useMemo(() => {
     const counts = {
       All: applications.length,
+
       Applied: applications.filter(
         (application) => application.status === "Applied"
       ).length,
+
       "Under Review": applications.filter(
         (application) => application.status === "Under Review"
       ).length,
+
       Shortlisted: applications.filter(
         (application) => application.status === "Shortlisted"
       ).length,
-      Accepted: applications.filter(
+
+      Hired: applications.filter(
         (application) => application.status === "Accepted"
       ).length,
+
       Rejected: applications.filter(
         (application) => application.status === "Rejected"
       ).length,
+
       Withdrawn: applications.filter(
         (application) => application.status === "Withdrawn"
       ).length,
@@ -153,8 +164,8 @@ export default function JobSeekerApplication({
       "Rejected",
     ];
 
-    if (counts.Accepted > 0) {
-      baseTabs.splice(4, 0, "Accepted");
+    if (counts.Hired > 0) {
+      baseTabs.splice(4, 0, "Hired");
     }
 
     if (counts.Withdrawn > 0) {
@@ -172,7 +183,9 @@ export default function JobSeekerApplication({
       .filter((application) => {
         const matchesTab =
           selectedStatusTab === "All" ||
-          application.status === selectedStatusTab;
+          (selectedStatusTab === "Hired"
+            ? application.status === "Accepted"
+            : application.status === selectedStatusTab);
 
         const query = searchQuery.toLowerCase().trim();
 
@@ -290,7 +303,9 @@ export default function JobSeekerApplication({
               Unable to load applications
             </h3>
 
-            <p className="mt-2 text-xs text-stone-500">{applicationsError}</p>
+            <p className="mt-2 text-xs text-stone-500">
+              {applicationsError}
+            </p>
 
             <button
               onClick={fetchApplications}
