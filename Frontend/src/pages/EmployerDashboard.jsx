@@ -868,16 +868,15 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       }
     >
       {/* ACTION FEEDBACK */}
-      {notice && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
-        >
-          <CheckCircle2 size={15} className="text-brand-200" />
-          <span>{notice}</span>
-        </div>
-      )}
-
+{notice && (
+  <div
+    role="status"
+    className="fixed bottom-5 right-5 z-[99999] flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+  >
+    <CheckCircle2 size={15} className="text-brand-200" />
+    <span>{notice}</span>
+  </div>
+)}
       {(activeTab === "Employer Profile" ||
         activeTab === "Company Profile") &&
         !profilesLoaded && (

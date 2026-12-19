@@ -3,45 +3,89 @@ import mongoose from "mongoose";
 
 const complaintSchema = new mongoose.Schema(
   {
-    // Employer who submitted the complaint
+    // User who submitted the complaint
     submittedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
 
-    // Job Seeker details
+    submittedByRole: {
+      type: String,
+      enum: ["employer", "jobseeker"],
+      required: true,
+    },
+
+    // Job Seeker details (used when an employer reports a job seeker)
     jobSeekerName: {
       type: String,
-      required: true,
+      default: "",
       trim: true,
     },
 
     jobSeekerEmail: {
       type: String,
-      required: true,
+      default: "",
       lowercase: true,
       trim: true,
     },
 
-    // Related job
+    // Company details snapshot (used when a job seeker reports a company)
+    companyName: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    companyEmail: {
+      type: String,
+      default: "",
+      lowercase: true,
+      trim: true,
+    },
+
+    // Related Job reference
+    job: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Job",
+      default: null,
+    },
+
+    // Job ID snapshot
+    jobId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    // Related job title snapshot
     jobTitle: {
       type: String,
       required: true,
       trim: true,
     },
 
-    // Complaint category
+    // Complaint category for both roles
     category: {
       type: String,
       required: true,
       enum: [
+        // Employer complaints
         "Fake or Misleading Information",
         "Fraudulent Documents",
         "Unprofessional Behaviour",
         "Harassment or Misconduct",
         "Repeated No-Shows",
         "Spam or Fake Applications",
+
+        // Job Seeker complaints
+        "Fake or Scam Job Posting",
+        "Misleading Job Description or Salary",
+        "Fraudulent Company Information",
+        "Discrimination or Unfair Treatment",
+        "Fee or Payment Demand",
+        "No Response After Interview",
+
         "Other",
       ],
     },
@@ -55,7 +99,7 @@ const complaintSchema = new mongoose.Schema(
       maxlength: 1000,
     },
 
-    // Optional supporting evidence
+    // Optional Cloudinary evidence
     evidence: {
       fileName: {
         type: String,

@@ -1,4 +1,5 @@
-import { useState } from "react";
+
+import { useEffect, useState } from "react";
 import {
   Search,
   Layers,
@@ -21,18 +22,21 @@ import {
   ListChecks,
   FileText,
   ShieldCheck,
+  XCircle,
 } from "lucide-react";
 
 import FeaturedJobs from "../components/FeaturedJobs";
-import Dropdown from "../components/Dropdown"; // Fixed import path
+import Dropdown from "../components/Dropdown";
 import { categories } from "../data/jobs";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getBrowseJobsPath } from "../utils/jobSeekerNavigation";
+import { getAuthToken, submitApplication } from "../api/jobs";
 
 // ==========================================
-// HERO SECTION COMPONENT (Integrated directly)
+// HERO SECTION COMPONENT
 // ==========================================
+
 const popularSearches = ["Frontend", "Data Analyst", "Remote", "Internship"];
 
 const fieldClass =
@@ -89,63 +93,58 @@ function Hero({ onSearch, onPostJob }) {
           </p>
 
           <div className="mx-auto mt-8 max-w-2xl rounded-2xl border border-stone-200 bg-white p-2 shadow-soft sm:rounded-3xl lg:mx-0">
-  <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-    {/* Row 1: title + location */}
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {/* Job title or skills */}
-      <label className={fieldClass}>
-        <Search className="h-5 w-5 shrink-0 text-brand-500" />
-        <span className="sr-only">Job title or skills</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Job title or skills"
-          className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
-        />
-      </label>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className={fieldClass}>
+                  <Search className="h-5 w-5 shrink-0 text-brand-500" />
+                  <span className="sr-only">Job title or skills</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Job title or skills"
+                    className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
+                  />
+                </label>
 
-      {/* Location */}
-      <label className={fieldClass}>
-        <MapPin className="h-5 w-5 shrink-0 text-brand-500" />
-        <span className="sr-only">City or remote</span>
-        <input
-          type="text"
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-          placeholder="City or Remote"
-          className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
-        />
-      </label>
-    </div>
+                <label className={fieldClass}>
+                  <MapPin className="h-5 w-5 shrink-0 text-brand-500" />
+                  <span className="sr-only">City or remote</span>
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="City or Remote"
+                    className="min-w-0 w-full bg-transparent py-2 text-sm font-semibold text-slate-800 outline-none placeholder:font-medium placeholder:text-stone-500"
+                  />
+                </label>
+              </div>
 
-    {/* Row 2: category + search button (Full Width) */}
-    <div className="flex w-full items-center gap-2">
-      <div className="min-w-0 flex-1 [&>*]:w-full">
-        <Dropdown
-          id="category-dropdown"
-          ariaLabel="Job category"
-          variant="field"
-          icon={Layers}
-          placeholder="Select Category"
-          value={category}
-          onChange={setCategory}
-          options={categoryOptions}
-          className="w-full"
-        />
-      </div>
+              <div className="flex w-full items-center gap-2">
+                <div className="min-w-0 flex-1 [&>*]:w-full">
+                  <Dropdown
+                    id="category-dropdown"
+                    ariaLabel="Job category"
+                    variant="field"
+                    icon={Layers}
+                    placeholder="Select Category"
+                    value={category}
+                    onChange={setCategory}
+                    options={categoryOptions}
+                    className="w-full"
+                  />
+                </div>
 
-      {/* Search icon button */}
-      <button
-        type="submit"
-        className="flex min-h-[50px] w-[54px] shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/20 transition hover:bg-brand-600 sm:rounded-2xl"
-      >
-        <Search className="h-5 w-5" />
-        <span className="sr-only">Search</span>
-      </button>
-    </div>
-  </form>
-</div>
+                <button
+                  type="submit"
+                  className="flex min-h-[50px] w-[54px] shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-md shadow-brand-500/20 transition hover:bg-brand-600 sm:rounded-2xl"
+                >
+                  <Search className="h-5 w-5" />
+                  <span className="sr-only">Search</span>
+                </button>
+              </div>
+            </form>
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
             <span className="text-xs font-semibold text-stone-500">
@@ -223,7 +222,6 @@ function Hero({ onSearch, onPostJob }) {
             </div>
           </div>
 
-          {/* Floating: Explore Jobs */}
           <div className="floating-card-delayed absolute -left-1 top-10 hidden max-w-[200px] items-center gap-3 rounded-2xl border border-stone-100 bg-white p-3.5 shadow-xl sm:flex lg:-left-7">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-full bg-brand-50 text-brand-500">
               <Compass className="h-5 w-5" />
@@ -236,7 +234,6 @@ function Hero({ onSearch, onPostJob }) {
             </div>
           </div>
 
-          {/* Floating: Build Your Career */}
           <div className="floating-card absolute -right-1 top-[42%] hidden max-w-[200px] items-center gap-3 rounded-2xl border border-stone-100 bg-white p-3.5 shadow-xl sm:flex lg:-right-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-xl bg-emerald-50 text-emerald-600">
               <TrendingUp className="h-5 w-5" />
@@ -257,8 +254,9 @@ function Hero({ onSearch, onPostJob }) {
 }
 
 // ==========================================
-// ABOUT SECTION COMPONENT (Integrated directly)
+// ABOUT SECTION COMPONENT
 // ==========================================
+
 const audiences = [
   {
     key: "seekers",
@@ -363,7 +361,6 @@ function About({ onAction }) {
       className="scroll-mt-24 bg-white py-16 sm:py-20"
     >
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-        {/* Left: heading, paragraph and shared strengths */}
         <div className="space-y-6">
           <span className="inline-flex rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-600">
             About CareerFlux
@@ -401,13 +398,11 @@ function About({ onAction }) {
           </div>
         </div>
 
-        {/* Right: one card, two audiences */}
         <div className="rounded-3xl border border-stone-200 bg-cream p-6 sm:p-8">
           <h3 className="text-2xl font-extrabold text-slate-900">
             Built for both sides of hiring.
           </h3>
 
-          {/* Switch */}
           <div
             className="mt-5 flex gap-1 rounded-xl border border-stone-200 bg-white p-1"
             role="group"
@@ -430,7 +425,6 @@ function About({ onAction }) {
             ))}
           </div>
 
-          {/* Features for the selected audience */}
           <ul aria-live="polite" className="mt-6 space-y-5">
             {current.features.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex items-start gap-4">
@@ -466,28 +460,142 @@ function About({ onAction }) {
 // ==========================================
 // HOME PAGE COMPONENT
 // ==========================================
+
 const emptySearch = { query: "", category: "", location: "" };
 
 export default function Home() {
   const navigate = useNavigate();
+
   const { requestAccess, role, isAuthenticated, status } = useAuth();
+
+  const normalizedRole = String(role || "").toLowerCase().trim();
+
   const [search, setSearch] = useState(emptySearch);
+  const [applyingJobId, setApplyingJobId] = useState("");
+  const [appliedJobIds, setAppliedJobIds] = useState([]);
+  const [applyNotice, setApplyNotice] = useState("");
+  const [applyError, setApplyError] = useState(false);
+
+  // AUTO DISMISS NOTIFICATION
+  useEffect(() => {
+    if (!applyNotice) return undefined;
+
+    const timer = setTimeout(() => {
+      setApplyNotice("");
+      setApplyError(false);
+    }, 2800);
+
+    return () => clearTimeout(timer);
+  }, [applyNotice]);
 
   const handleSearch = (values) => {
     setSearch(values);
+
     document
       .getElementById("jobs")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const handleClear = () => setSearch(emptySearch);
-
-  const handleApply = (job) => {
-    requestAccess(
-      `/jobs?job=${encodeURIComponent(job.id)}`,
-      "jobseeker"
-    );
+  const handleClear = () => {
+    setSearch(emptySearch);
   };
+
+  // ==========================================
+  // APPLY FOR JOB
+  // ==========================================
+
+  const handleApply = async (job) => {
+    const jobId = String(job?.id || job?._id || "");
+
+    if (!jobId) {
+      setApplyError(true);
+      setApplyNotice("Job information is missing. Please try again.");
+      return { success: false };
+    }
+
+    // Employer: error toast only, never update applied state.
+    if (isAuthenticated && normalizedRole === "employer") {
+      setApplyError(true);
+      setApplyNotice("Only job seekers can apply for jobs.");
+      return { success: false };
+    }
+
+    // Only authenticated job seekers can apply.
+    if (!isAuthenticated || normalizedRole !== "jobseeker") {
+      requestAccess(
+        `/jobs?job=${encodeURIComponent(jobId)}`,
+        "jobseeker"
+      );
+      return { success: false };
+    }
+
+    // Prevent duplicate requests.
+    if (appliedJobIds.includes(jobId) || applyingJobId === jobId) {
+      return { success: false };
+    }
+
+    const token = getAuthToken();
+
+    if (!token) {
+      requestAccess(
+        `/jobs?job=${encodeURIComponent(jobId)}`,
+        "jobseeker"
+      );
+      return { success: false };
+    }
+
+    try {
+      setApplyingJobId(jobId);
+      setApplyNotice("");
+      setApplyError(false);
+
+      await submitApplication(jobId, token);
+
+      setAppliedJobIds((previous) =>
+        previous.includes(jobId) ? previous : [...previous, jobId]
+      );
+
+      setApplyError(false);
+      setApplyNotice(
+        `Applied to ${job?.title || "this job"} successfully.`
+      );
+
+      return {
+        success: true,
+        applicationStatus: "just-applied",
+      };
+    } catch (error) {
+      const statusCode = error?.status || error?.response?.status;
+
+      if (statusCode === 409) {
+        setAppliedJobIds((previous) =>
+          previous.includes(jobId) ? previous : [...previous, jobId]
+        );
+
+        setApplyError(false);
+        setApplyNotice("You have already applied for this job.");
+
+        return {
+          success: true,
+          applicationStatus: "already-applied",
+        };
+      }
+
+      setApplyError(true);
+      setApplyNotice(
+        error?.message ||
+          "Something went wrong while applying. Please try again."
+      );
+
+      return { success: false };
+    } finally {
+      setApplyingJobId("");
+    }
+  };
+
+  // ==========================================
+  // ABOUT SECTION NAVIGATION
+  // ==========================================
 
   const handleAboutAction = (audience) => {
     if (audience === "providers") {
@@ -498,6 +606,10 @@ export default function Home() {
     requestAccess("/jobseekerdashboard/profile", "jobseeker");
   };
 
+  // ==========================================
+  // RENDER
+  // ==========================================
+
   return (
     <div className="flex flex-1 flex-col bg-white text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
       <main className="flex-1">
@@ -505,14 +617,39 @@ export default function Home() {
           onSearch={handleSearch}
           onPostJob={() => requestAccess("/post-job", "employer")}
         />
+
+       {/* APPLICATION FEEDBACK */}
+{applyNotice && (
+  <div
+    role="alert"
+    aria-live="assertive"
+    className="fixed bottom-5 right-5 z-[9999] flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+  >
+    {applyError ? (
+      <XCircle size={15} className="shrink-0 text-white" />
+    ) : (
+      <CheckCircle2 size={15} className="shrink-0 text-white" />
+    )}
+
+    <span>{applyNotice}</span>
+  </div>
+)}
+
         <FeaturedJobs
           search={search}
           onClear={handleClear}
           onApply={handleApply}
           onBrowseAll={() =>
-            navigate(getBrowseJobsPath(role, isAuthenticated, status))
+            navigate(
+              getBrowseJobsPath(
+                normalizedRole,
+                isAuthenticated,
+                status
+              )
+            )
           }
         />
+
         <About onAction={handleAboutAction} />
       </main>
     </div>

@@ -124,6 +124,11 @@ const openCompanyProfile = (event) => {
             >
               {companyInfo.name}
             </button>
+            {job.jobId && (
+  <p className="text-[10px] font-semibold text-slate-400">
+    Job ID: {job.jobId}
+  </p>
+)}
           </div>
         </div>
 

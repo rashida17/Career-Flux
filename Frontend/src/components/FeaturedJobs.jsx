@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
@@ -9,17 +10,60 @@ import {
 } from "lucide-react";
 import JobCard from "./JobCard";
 import Dropdown from "./Dropdown";
-import JobDetailsModal from "./JobDetailsModal";
+import { JobDetailsPopup } from "../pages/MyPostedJobs";
 import {
   categoryKeywords,
   TYPE_LABELS,
   HIGH_SALARY_MONTHLY_PKR,
 } from "../data/jobs";
 import { normalizeJob } from "../utils/jobUtils";
+import { useAuth } from "../context/AuthContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-// Convert database salary string into a number for sorting/filtering.
+// Get the user's authentication token.
+const getAuthToken = () => {
+  return (
+    localStorage.getItem("careerFluxToken") ||
+    sessionStorage.getItem("careerFluxToken") ||
+    localStorage.getItem("token") ||
+    sessionStorage.getItem("token") ||
+    ""
+  );
+};
+
+// Get all possible identifiers for a job.
+const getJobIdentifiers = (job) => {
+  if (!job) return [];
+
+  const identifiers = [
+    job._id,
+    job.id,
+    job.jobId,
+    job.job?._id,
+    job.job?.id,
+  ];
+
+  return identifiers.filter(Boolean).map((id) => String(id));
+};
+
+// Get job identifiers from an application.
+const getApplicationJobIdentifiers = (application) => {
+  if (!application) return [];
+
+  const job = application.job;
+
+  const identifiers = [
+    application.jobId,
+    typeof job === "object" ? job?._id : job,
+    typeof job === "object" ? job?.id : null,
+    typeof job === "object" ? job?.jobId : null,
+  ];
+
+  return identifiers.filter(Boolean).map((id) => String(id));
+};
+
+// Convert database salary string into a number.
 const getSalaryAmount = (salary) => {
   if (!salary || typeof salary !== "string") return 0;
 
@@ -34,17 +78,27 @@ const getSalaryAmount = (salary) => {
   return numbers.length ? Math.max(...numbers) : 0;
 };
 
-// Timestamp used for sorting. Missing/invalid dates sort as oldest
-// instead of producing NaN (which breaks Array.sort ordering).
+// Timestamp used for sorting.
 const getCreatedTime = (job) => {
-  const time = job?.createdAt ? new Date(job.createdAt).getTime() : NaN;
+  const time = job?.createdAt
+    ? new Date(job.createdAt).getTime()
+    : NaN;
+
   return Number.isFinite(time) ? time : 0;
 };
 
 const QUICK_FILTERS = [
   { label: "All Jobs", icon: null, test: () => true },
-  { label: "Remote", icon: Laptop, test: (job) => job.workMode === "Remote" },
-  { label: "Urgent Hiring", icon: Zap, test: (job) => Boolean(job.urgent) },
+  {
+    label: "Remote",
+    icon: Laptop,
+    test: (job) => job.workMode === "Remote",
+  },
+  {
+    label: "Urgent Hiring",
+    icon: Zap,
+    test: (job) => Boolean(job.urgent),
+  },
   {
     label: "Internships",
     icon: GraduationCap,
@@ -83,9 +137,12 @@ const scoreJob = (job, query) => {
 
 const sorters = {
   newest: (a, b) => getCreatedTime(b) - getCreatedTime(a),
-  relevant: (query) => (a, b) => scoreJob(b, query) - scoreJob(a, query),
-  paid: (a, b) => getSalaryAmount(b.salary) - getSalaryAmount(a.salary),
-  paidLow: (a, b) => getSalaryAmount(a.salary) - getSalaryAmount(b.salary),
+  relevant: (query) => (a, b) =>
+    scoreJob(b, query) - scoreJob(a, query),
+  paid: (a, b) =>
+    getSalaryAmount(b.salary) - getSalaryAmount(a.salary),
+  paidLow: (a, b) =>
+    getSalaryAmount(a.salary) - getSalaryAmount(b.salary),
 };
 
 export default function FeaturedJobs({
@@ -94,6 +151,12 @@ export default function FeaturedJobs({
   onApply = () => {},
   onBrowseAll = () => {},
 }) {
+  const { role, isAuthenticated } = useAuth();
+
+  const normalizedRole = String(role || "").toLowerCase().trim();
+  const isJobSeeker =
+    isAuthenticated && normalizedRole === "jobseeker";
+
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -103,8 +166,20 @@ export default function FeaturedJobs({
   const [selectedJob, setSelectedJob] = useState(null);
   const [savedJobs, setSavedJobs] = useState([]);
 
-  // Read search values as primitives so the memo below doesn't
-  // recompute every render when the parent passes a new object.
+  // Applications already present in the backend.
+  const [appliedJobIds, setAppliedJobIds] = useState(
+    () => new Set()
+  );
+
+  // Applications submitted successfully during this session.
+  const [justAppliedJobIds, setJustAppliedJobIds] = useState(
+    () => new Set()
+  );
+
+  const [applyingJobIds, setApplyingJobIds] = useState(
+    () => new Set()
+  );
+
   const { query = "", location = "", category = "" } = search || {};
 
   // Fetch all open jobs from the database.
@@ -120,7 +195,6 @@ export default function FeaturedJobs({
           signal: controller.signal,
         });
 
-        // A server/proxy error may return HTML instead of JSON.
         const data = await response.json().catch(() => null);
 
         if (!response.ok) {
@@ -149,13 +223,86 @@ export default function FeaturedJobs({
     return () => controller.abort();
   }, []);
 
+  // Fetch existing applications only for authenticated job seekers.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchMyApplications = async () => {
+      if (!isJobSeeker) {
+        setAppliedJobIds(new Set());
+        setJustAppliedJobIds(new Set());
+        return;
+      }
+
+      const token = getAuthToken();
+
+      if (!token) {
+        setAppliedJobIds(new Set());
+        return;
+      }
+
+      try {
+        const response = await fetch(`${API}/api/applications/my`, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          signal: controller.signal,
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            setAppliedJobIds(new Set());
+            return;
+          }
+
+          throw new Error(
+            data?.message || "Unable to load your applications."
+          );
+        }
+
+        const applications =
+          data?.applications ||
+          data?.data?.applications ||
+          data?.data ||
+          [];
+
+        const ids = new Set();
+
+        applications.forEach((application) => {
+          getApplicationJobIdentifiers(application).forEach((id) => {
+            ids.add(id);
+          });
+        });
+
+        if (!controller.signal.aborted) {
+          setAppliedJobIds(ids);
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          console.error("Failed to fetch applied jobs:", err);
+        }
+      }
+    };
+
+    fetchMyApplications();
+
+    return () => controller.abort();
+  }, [isJobSeeker]);
+
   const handleClear = () => {
     setActiveFilter("All Jobs");
     onClear();
   };
 
   const openJob = (job) => setSelectedJob(job);
-  const closeJob = useCallback(() => setSelectedJob(null), []);
+
+  const closeJob = useCallback(() => {
+    setSelectedJob(null);
+  }, []);
 
   const handleToggleSave = (jobId) => {
     setSavedJobs((previous) =>
@@ -165,10 +312,83 @@ export default function FeaturedJobs({
     );
   };
 
+  // Already applied before this page session.
+  const isJobApplied = (job) => {
+    const identifiers = getJobIdentifiers(job);
+
+    return identifiers.some((id) => appliedJobIds.has(id));
+  };
+
+  // Applied successfully during the current session.
+  const isJobJustApplied = (job) => {
+    const identifiers = getJobIdentifiers(job);
+
+    return identifiers.some((id) => justAppliedJobIds.has(id));
+  };
+
+  const isJobApplying = (job) => {
+    const identifiers = getJobIdentifiers(job);
+
+    return identifiers.some((id) => applyingJobIds.has(id));
+  };
+
+  // Apply through the parent handler.
+  const handleApply = async (job) => {
+    const identifiers = getJobIdentifiers(job);
+    const jobId = identifiers[0];
+
+    if (
+      !jobId ||
+      isJobApplied(job) ||
+      isJobJustApplied(job) ||
+      isJobApplying(job)
+    ) {
+      return;
+    }
+
+    setApplyingJobIds((previous) => {
+      const updated = new Set(previous);
+      updated.add(jobId);
+      return updated;
+    });
+
+    try {
+      const result = await onApply(job);
+
+      // Only an explicitly successful response changes button state.
+      if (result?.success !== true) {
+        return;
+      }
+
+      // A duplicate response means the application already existed.
+      const targetState =
+        result.applicationStatus === "already-applied"
+          ? setAppliedJobIds
+          : setJustAppliedJobIds;
+
+      targetState((previous) => {
+        const updated = new Set(previous);
+
+        identifiers.forEach((id) => updated.add(id));
+
+        return updated;
+      });
+    } catch (err) {
+      console.error("Application failed:", err);
+    } finally {
+      setApplyingJobIds((previous) => {
+        const updated = new Set(previous);
+        updated.delete(jobId);
+        return updated;
+      });
+    }
+  };
+
   const visibleJobs = useMemo(() => {
     const chip =
-      QUICK_FILTERS.find((filter) => filter.label === activeFilter) ||
-      QUICK_FILTERS[0];
+      QUICK_FILTERS.find(
+        (filter) => filter.label === activeFilter
+      ) || QUICK_FILTERS[0];
 
     const filtered = jobs.filter((job) => {
       const typeLabel = TYPE_LABELS[job.type] || job.jobType || "";
@@ -284,8 +504,7 @@ export default function FeaturedJobs({
           </div>
         </div>
 
-        {/* Results counter (hidden while loading or on error so it never
-            announces a misleading "0 of 0") */}
+        {/* Results counter */}
         {!loading && !error && (
           <p
             aria-live="polite"
@@ -363,13 +582,24 @@ export default function FeaturedJobs({
         </div>
       </div>
 
-      {/* Job details popup */}
+      {/* Job Details popup */}
       {selectedJob && (
-        <JobDetailsModal
+        <JobDetailsPopup
           job={selectedJob}
-          isSaved={savedJobs.includes(selectedJob.id)}
-          onToggleSave={handleToggleSave}
-          onApply={onApply}
+          mode="home"
+          onApply={handleApply}
+          isApplied={
+            isJobApplied(selectedJob) ||
+            isJobJustApplied(selectedJob)
+          }
+          applicationLabel={
+            isJobJustApplied(selectedJob)
+              ? "Applied"
+              : isJobApplied(selectedJob)
+                ? "Already Applied"
+                : "Apply Now"
+          }
+          isApplying={isJobApplying(selectedJob)}
           onClose={closeJob}
         />
       )}
