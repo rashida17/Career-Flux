@@ -13,7 +13,7 @@ import {
   TYPE_LABELS,
 } from "../data/jobs";
 import { NOT_SPECIFIED_LABEL } from "../utils/jobUtils";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const badgeStyles = {
   red: "border-brand-200 bg-brand-50 text-brand-700",
@@ -31,6 +31,7 @@ export default function JobCard({
   status,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const companyInfo = company ?? {
     name: job.company,
@@ -55,7 +56,23 @@ const openCompanyProfile = (event) => {
         ? `/employerdashboard/company/${encodeURIComponent(companyId)}`
         : `/company/${encodeURIComponent(companyId)}`;
 
-    navigate(profilePath);
+    const sourceLabel =
+      location.pathname.includes("my-posted-jobs")
+        ? "My Posted Jobs"
+        : location.pathname.includes("post-job")
+          ? "Posted Jobs"
+          : location.pathname.includes("browse")
+            ? "Browse Jobs"
+            : "Previous Page";
+
+    navigate(profilePath, {
+      state: {
+        from: {
+          pathname: location.pathname,
+          label: sourceLabel,
+        },
+      },
+    });
   }
 };
 

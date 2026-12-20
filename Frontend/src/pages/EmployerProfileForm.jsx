@@ -1,29 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Briefcase, Mail, Phone, User } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Briefcase, Mail, MapPin, User } from "lucide-react";
 import FormLayout from "../components/FormLayout";
+import {
+  countryFieldConfig,
+  phoneFieldConfig,
+  toE164,
+} from "../components/ProfileLocationPhoneFields";
 
 const fields = [
   { name: "fullName", label: "Full Name", icon: User, placeholder: "Your full name", autoComplete: "name" },
   { name: "jobTitle", label: "Job Title / Designation", icon: Briefcase, placeholder: "e.g. Head of Talent Acquisition" },
+  countryFieldConfig("phoneCode"),
+  { name: "city", label: "City", icon: MapPin, placeholder: "City", optional: true },
   { name: "email", label: "Work Email", type: "email", icon: Mail, placeholder: "you@company.com", autoComplete: "email" },
-  { name: "phone", label: "Direct Phone Number", type: "tel", icon: Phone, placeholder: "+92 300 1234567", autoComplete: "tel" },
+  phoneFieldConfig({
+    name: "phone",
+    codeField: "phoneCode",
+    label: "Direct Phone Number",
+  }),
 ];
 
 function PhotoUpload({ photo, setPhoto }) {
   const fileRef = useRef(null);
   const [error, setError] = useState("");
-
-  const preview = useMemo(
-    () => (photo instanceof File ? URL.createObjectURL(photo) : photo || ""),
-    [photo]
-  );
-
-  useEffect(
-    () => () => {
-      if (photo instanceof File) URL.revokeObjectURL(preview);
-    },
-    [photo, preview]
-  );
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (photo instanceof File) {
+      const url = URL.createObjectURL(photo);
+      setPreview(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPreview(photo || "");
+    return undefined;
+  }, [photo]);
 
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
@@ -50,6 +59,7 @@ function PhotoUpload({ photo, setPhoto }) {
         )}
       </div>
       <div>
+        <p className="mb-2 text-sm font-semibold text-slate-800">Employer Photo</p>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -93,15 +103,15 @@ export default function EmployerProfileForm({
               user: {
                 ...parsed.user,
                 name: values.fullName || parsed.user.name,
-                photo: savedPhoto ?? parsed.user.photo,
-                avatar: savedPhoto ?? parsed.user.avatar,
+                photo: savedPhoto || parsed.user.photo,
+                avatar: savedPhoto || parsed.user.avatar,
               },
             }
           : {
               ...parsed,
               name: values.fullName || parsed.name,
-              photo: savedPhoto ?? parsed.photo,
-              avatar: savedPhoto ?? parsed.avatar,
+              photo: savedPhoto || parsed.photo,
+              avatar: savedPhoto || parsed.avatar,
             };
         storage.setItem("careerFluxUser", JSON.stringify(updated));
       }
@@ -110,7 +120,6 @@ export default function EmployerProfileForm({
     }
 
     window.dispatchEvent(new Event("careerFluxProfileUpdate"));
-    window.dispatchEvent(new Event("careerFluxAuthChange"));
     return result;
   };
 
@@ -125,8 +134,17 @@ export default function EmployerProfileForm({
       completedSections={completedSections}
       onCompletionChange={onCompletionChange}
       fields={fields}
-      initialValues={{ photo: "", ...initialValues }}
-      onSubmit={handleSave}
+      initialValues={{
+        photo: "",
+        ...initialValues,
+        country: initialValues?.country || "Pakistan",
+        phoneCode: initialValues?.phoneCode || "+92",
+      }}
+      onSubmit={(values) => handleSave({
+        ...values,
+        phoneE164: toE164(values.phoneCode, values.phone),
+      })}
+      successMessage="Your profile was saved successfully."
       before={({ values, setValue }) => (
         <PhotoUpload photo={values.photo} setPhoto={(p) => setValue("photo", p)} />
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getPublicCompany } from "../api/profile";
 import {
   FaLocationDot,
@@ -31,7 +32,9 @@ const Val = ({ children }) => (
   <span className="text-slate-600 font-medium">{children}</span>
 );
 
-export default function CompanyProfile({ companyId, onViewJob }) {
+export default function CompanyProfile({ companyId, onViewJob, backTo, backLabel }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const jobsRef = useRef(null);
   const [state, setState] = useState({ loading: true, error: "", company: null, jobs: [] });
 
@@ -48,9 +51,23 @@ export default function CompanyProfile({ companyId, onViewJob }) {
   if (state.error) return <p className="py-20 text-center text-sm font-semibold text-brand-700">{state.error}</p>;
 
   const { company, jobs } = state;
+  const source = location.state?.from;
+  const backPath = backTo || source?.pathname;
+  const resolvedBackLabel =
+    backLabel ||
+    (source?.label ? `Back to ${source.label}` : "Back");
 
   return (
     <div className="space-y-6 text-slate-900">
+      {backPath && (
+        <button
+          type="button"
+          onClick={() => navigate(backPath)}
+          className="text-sm font-semibold text-brand-600 hover:text-brand-700"
+        >
+          {resolvedBackLabel}
+        </button>
+      )}
       <CompanyProfileHero
         company={company}
         onViewJobs={() =>
@@ -58,10 +75,10 @@ export default function CompanyProfile({ companyId, onViewJob }) {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 gap-6 items-start xl:grid-cols-3">
         {/* Left column */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-3xl p-6 md:p-8 border border-stone-200 shadow-sm space-y-4">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
+          <div className="bg-white rounded-3xl p-5 sm:p-6 md:p-8 border border-stone-200 shadow-sm space-y-4">
             <h2 className="text-xl font-black tracking-tight">Who We Are</h2>
             {company.about.map((p, i) => (
               <p
@@ -78,17 +95,18 @@ export default function CompanyProfile({ companyId, onViewJob }) {
             // className="bg-white rounded-3xl p-6 md:p-8 border border-stone-200 shadow-sm space-y-6 scroll-mt-24"
             className="space-y-6 scroll-mt-24"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-col gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-lg font-black">Latest Job Openings</h3>
               <LiveCount>
-                Showing {jobs.length} of {company.totalOpenRoles ?? jobs.length}{" "}
-                open roles
+                <span className="block text-left sm:text-right">
+                  Showing {jobs.length} of {company.totalOpenRoles ?? jobs.length} open roles
+                </span>
               </LiveCount>
             </div>
 
             <div 
             // className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-           className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))] justify-center gap-4">
+           className="grid grid-cols-1 justify-center gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))]">
             
               {jobs.map((job) => (
                 <JobCard
@@ -103,8 +121,8 @@ export default function CompanyProfile({ companyId, onViewJob }) {
         </div>
 
         {/* Right column: sticky */}
-        <aside className="space-y-6 lg:sticky lg:top-24 self-start">
-          <div className="bg-white rounded-3xl p-6 border border-stone-200 shadow-sm space-y-4">
+        <aside className="min-w-0 space-y-6 self-start xl:sticky xl:top-24">
+          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-stone-200 shadow-sm space-y-4">
             <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400">
               Employer Contact
             </h4>
@@ -129,17 +147,27 @@ export default function CompanyProfile({ companyId, onViewJob }) {
                 </p>
               </div>
             </div>
-
             <div className="space-y-2 pt-1 text-xs">
+              {(company.recruiter.city || company.recruiter.country) && (
+                <div className="p-3 bg-cream rounded-xl border border-slate-100 flex items-center space-x-2.5">
+                  <FaLocationDot className="text-brand-500" />
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 block">Location</span>
+                    <span className="font-bold text-slate-800">
+                      {[company.recruiter.city, company.recruiter.country].filter(Boolean).join(", ")}
+                    </span>
+                  </div>
+                </div>
+              )}
               <div className="p-3 bg-cream rounded-xl border border-slate-100 flex items-center space-x-2.5">
                 <FaEnvelope className="text-brand-500" />
-                <div className="truncate">
+                <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-bold text-slate-400 block">
                     Work Email
                   </span>
                   <a
                     href={`mailto:${company.recruiter.email}`}
-                    className="font-bold text-slate-800 hover:text-brand-500 truncate"
+                    className="block truncate font-bold text-slate-800 hover:text-brand-500"
                   >
                     {company.recruiter.email}
                   </a>
@@ -174,8 +202,8 @@ export default function CompanyProfile({ companyId, onViewJob }) {
               <SnapshotRow icon={FaUsers} label="Company Size">
                 <Val>{company.employees}</Val>
               </SnapshotRow>
-              <SnapshotRow icon={FaLocationDot} label="Location">
-                <Val>{company.hq}</Val>
+              <SnapshotRow icon={FaLocationDot} label="City / Country">
+                <Val>{[company.city, company.country].filter(Boolean).join(", ") || company.hq}</Val>
               </SnapshotRow>
               <SnapshotRow icon={FaBuilding} label="Offices Address">
                 <Val>{company.address || "Not provided"}</Val>

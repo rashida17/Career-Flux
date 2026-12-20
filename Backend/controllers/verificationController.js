@@ -6,7 +6,7 @@ import sendEmail from "../utils/sendEmail.js";
 import { deleteVerificationFile, streamVerificationDocument } from "../middleware/verificationUpload.js";
 
 const CLIENT_URL = () => process.env.CLIENT_URL || "http://localhost:5173";
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADMIN_EMAIL = "careerflux4@gmail.com";
 
 const escapeHtml = (s = "") =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -23,19 +23,9 @@ const safeEmail = async (payload) => {
 };
 
 async function notifyAdmins(company, request) {
-  // If ADMIN_NOTIFY_EMAIL is set in .env, ONLY those addresses get the email (comma separated for several).
-  // Otherwise every active admin account gets it. Invalid addresses are skipped.
-  let to = (process.env.ADMIN_NOTIFY_EMAIL || "").split(",").map((s) => s.trim()).filter((s) => EMAIL_RE.test(s));
-  if (!to.length) {
-    const admins = await User.find({ role: "admin", isActive: true }).select("email");
-    to = admins.map((a) => a.email).filter((e) => EMAIL_RE.test(e));
-  }
-  to = [...new Set(to)];
-  if (!to.length) return;
-
   const link = `${CLIENT_URL()}/admin/company-verification`;
   await safeEmail({
-    to: to.join(","),
+    to: ADMIN_EMAIL,
     subject: `New verification request: ${company.companyName}`,
     text: `${company.companyName} submitted a company verification request.\nWebsite: ${request.website || "-"}\nReview it here: ${link}`,
     html: `<p><b>${escapeHtml(company.companyName)}</b> submitted a company verification request.</p>

@@ -14,7 +14,8 @@ router.get("/invitations", async (req, res) => {
   try {
     const invitations = await Invitation.find({ employer: req.user._id })
       .sort({ createdAt: -1 })
-      .select("status createdAt deadline")
+      .select("status createdAt deadline job")
+      .populate("job", "title")
       .lean();
     res.json({ count: invitations.length, invitations });
   } catch (err) {

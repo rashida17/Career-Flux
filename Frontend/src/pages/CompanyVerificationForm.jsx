@@ -62,10 +62,15 @@ export default function CompanyVerification({
   if (isVerified || isPending) {
     return (
       <div className="rounded-3xl border border-stone-200 bg-white p-6 sm:p-8">
-        <div className="flex items-start justify-between gap-4">
-          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900">
-            Company Verification
-          </h2>
+        <div className="flex items-start justify-between gap-4 border-b border-stone-100 pb-6">
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+              Company Verification
+            </h1>
+            <p className="mt-1 text-sm text-stone-500">
+              Provide your company legal credentials to earn the official verified badge and join our trusted companies.
+            </p>
+          </div>
           <ProfileProgress completedSections={completedSections} />
         </div>
         <div className="mt-6 flex flex-col items-center rounded-2xl border border-stone-200 bg-stone-50 px-6 py-12 text-center">

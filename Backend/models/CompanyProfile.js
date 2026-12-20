@@ -19,8 +19,11 @@ const companyProfileSchema = new mongoose.Schema(
     industry: { type: String, enum: INDUSTRIES, required: true },
     website: { type: String, trim: true, default: "" },
     location: { type: String, required: true, trim: true, maxlength: 120 },
+    city: { type: String, trim: true, default: "", maxlength: 120 },
+    country: { type: String, trim: true, default: "" },
     address: { type: String, trim: true, default: "", maxlength: 250 },
     contactEmail: { type: String, required: true, trim: true, lowercase: true },
+    contactPhoneCode: { type: String, trim: true, default: "+92" },
     contactPhone: { type: String, required: true, trim: true },
     bio: { type: String, required: true, trim: true, minlength: 30, maxlength: 600 },
 

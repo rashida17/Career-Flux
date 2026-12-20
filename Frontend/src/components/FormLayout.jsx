@@ -7,16 +7,10 @@ import {
   TextAreaField,
   TextField,
 } from "./FormFields";
+import { todayISO } from "../utils/date";
 
 const URL_REGEX = /^(https?:\/\/)?([\w-]+\.)+[\w-]{2,}(\/\S*)?$/i;
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
-
-const todayISO = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
-};
 
 function validateField(field, value, values) {
   if (field.disabledWhen?.(values) || field.disabled) return "";
@@ -43,9 +37,6 @@ function validateField(field, value, values) {
 
   if (field.type === "url" && !URL_REGEX.test(value.trim()))
     return bad || "Please enter a valid website URL (e.g. https://company.com).";
-
-  if (field.type === "tel" && value.replace(/\D/g, "").length < 7)
-    return bad || "Please enter a valid phone number.";
 
   if (field.type === "date" && value > todayISO())
     return bad || "The date cannot be in the future.";
@@ -135,12 +126,21 @@ export default function FormLayout({
 
   const setValue = (name, value) => {
     setValues((prev) => ({ ...prev, [name]: value }));
-
-    setErrors((prev) => ({
-      ...prev,
-      [name]: "",
-    }));
   };
+
+  useEffect(() => {
+    setErrors((previous) => {
+      if (!Object.keys(previous).length) return previous;
+      const next = { ...previous };
+      fields.forEach((field) => {
+        if (!previous[field.name]) return;
+        const message = validateField(field, values[field.name], values);
+        if (message) next[field.name] = message;
+        else delete next[field.name];
+      });
+      return next;
+    });
+  }, [fields, values]);
 
   const getSubmissionValues = () => {
     const submissionValues = { ...values };
@@ -243,7 +243,10 @@ export default function FormLayout({
         value: values[f.name],
         values,
         disabled: isDisabled,
-        setValue: (value) => setValue(f.name, value),
+        setValue: (...args) =>
+          args.length > 1
+            ? setValue(args[0], args[1])
+            : setValue(f.name, args[0]),
       });
     }
 
