@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, Building, Building2, Calendar, Factory, Globe, Landmark, Mail, MapPin, Users,
 } from "lucide-react";
@@ -41,9 +41,10 @@ const fields = [
   },
   // { name: "department", label: "Department", icon: Layers, placeholder: "e.g. Human Resources" },
     { name: "website", label: "Company Website URL", type: "url", icon: Globe, placeholder: "https://yourcompany.com", optional: true },
-  { name: "city", label: "City", icon: MapPin, placeholder: "City", requiredMessage: "Please enter your city." },
   countryFieldConfig("contactPhoneCode"),
-  { name: "address", label: "Office Address", icon: Building, placeholder: "Street, building, area", optional: true, autoComplete: "street-address" },
+   { name: "city", label: "City", icon: MapPin, placeholder: "City", requiredMessage: "Please enter your city." },
+  { name: "address", label: "Office Address", icon: Building, placeholder: "Street, building, area", requiredMessage: "Please enter your office address.", autoComplete: "street-address" },
+  
   { name: "contactEmail", label: "Company Contact Email", type: "email", icon: Mail, placeholder: "hr@yourcompany.com", autoComplete: "email" },
   phoneFieldConfig({
     name: "contactPhone",
@@ -166,6 +167,21 @@ export default function CompanyProfileForm({
     contactPhoneCode: initialValues?.contactPhoneCode || "+92",
     city: initialValues?.city || initialValues?.location || "",
   };
+  const hasCompanyName = Boolean(normalizedInitialValues.companyName);
+  const hasContactEmail = Boolean(normalizedInitialValues.contactEmail);
+  const formFields = useMemo(
+    () =>
+      fields.map((field) => {
+        if (field.name === "companyName" && hasCompanyName) {
+          return { ...field, readOnly: true };
+        }
+        if (field.name === "contactEmail" && hasContactEmail) {
+          return { ...field, readOnly: true };
+        }
+        return field;
+      }),
+    [hasCompanyName, hasContactEmail],
+  );
 
   return (
     <FormLayout
@@ -177,7 +193,7 @@ export default function CompanyProfileForm({
       onNext={onNext}
       completedSections={completedSections}
       onCompletionChange={onCompletionChange}
-      fields={fields}
+      fields={formFields}
       initialValues={{ ...normalizedInitialValues, logo: normalizedInitialValues.logo || "" }}
       onSubmit={(values) => onSave({
         ...values,

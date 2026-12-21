@@ -195,6 +195,7 @@ export const searchCandidates = async (req, res) => {
     // Shape expected by CandidateCard.jsx
     const candidates = profiles.map((p) => ({
       id: p._id,
+      userId: p.userId,
       name: p.full_name,
       image: p.photo,
       role:

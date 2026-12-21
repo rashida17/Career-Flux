@@ -4,6 +4,7 @@ import Job from "../models/Job.js";
 import JobSeekerProfile from "../models/JobSeekerProfile.js";
 import CompanyProfile from "../models/CompanyProfile.js";
 import User from "../models/User.js";
+import Invitation from "../models/Invitation.js";
 
 // ==========================================
 // HELPERS
@@ -178,6 +179,18 @@ export async function applyToJob(req, res) {
       });
     }
 
+    const existingApplication = await Application.findOne({
+      job: job._id,
+      jobSeeker: userId,
+    }).select("_id");
+
+    if (existingApplication) {
+      return res.status(409).json({
+        success: false,
+        message: "You have already applied for this job.",
+      });
+    }
+
     const experienceText = profile.is_fresher
       ? "Fresher"
       : profile.experience?.length > 0
@@ -213,6 +226,16 @@ export async function applyToJob(req, res) {
     await Job.updateOne(
       { _id: job._id },
       { $inc: { applicationCount: 1 } }
+    );
+
+    await Invitation.updateMany(
+      {
+        candidate: profile._id,
+        employer: job.employer,
+        job: job._id,
+        status: "pending",
+      },
+      { $set: { status: "accepted" } },
     );
 
     return res.status(201).json({
@@ -328,6 +351,7 @@ export async function getEmployerApplications(req, res) {
 
       return {
         id: application._id.toString(),
+        seekerId,
 
         ...applicant,
 

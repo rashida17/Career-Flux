@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import {
   Mail,
   Phone,
@@ -706,10 +706,20 @@ export default function JobSeekerProfilePage({
   user: propUser,
   role = "jobseeker",
   onNavigate: propOnNavigate,
+  isEmployerView = false,
 }) {
   const outlet = useOutletContext() || {};
   const routerNavigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const viewedSeekerId = searchParams.get("seekerId");
+  const backSource = searchParams.get("from");
   const user = propUser || outlet.user || {};
+  const backLink =
+    isEmployerView && backSource === "all-applications"
+      ? { label: "Back to All Applications", path: "/employerdashboard/all-applications" }
+      : isEmployerView && backSource === "search-candidates"
+        ? { label: "Back to Search Candidates", path: "/employerdashboard/search-candidates" }
+        : null;
 
   const handleNavigate = (tab) => {
     if (typeof propOnNavigate === "function") {
@@ -747,11 +757,10 @@ export default function JobSeekerProfilePage({
           return;
         }
 
+        const profileId = viewedSeekerId || "me";
         const response = await fetch(
-          `${API_BASE_URL}/api/jobseeker/skills/public-profile/me`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
+          `${API_BASE_URL}/api/jobseeker/skills/public-profile/${encodeURIComponent(profileId)}`,
+          { headers: { Authorization: `Bearer ${token}` } },
         );
         const data = await response.json();
 
@@ -779,7 +788,7 @@ export default function JobSeekerProfilePage({
     return () => {
       active = false;
     };
-  }, []);
+  }, [viewedSeekerId]);
 
   const skills = profile?.skills || [];
   const experience = profile?.experience || [];
@@ -851,20 +860,32 @@ export default function JobSeekerProfilePage({
     >
       {/* ACTION BAR */}
       <div className="flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-stone-200/90 bg-white px-4 py-3 shadow-2xs">
+        {backLink && (
+          <button
+            type="button"
+            onClick={() => routerNavigate(backLink.path)}
+            className="mr-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-[#faf8f5]"
+          >
+            <span aria-hidden="true">←</span>
+            <span>{backLink.label}</span>
+          </button>
+        )}
         {downloadError && (
           <p className="mr-auto text-xs font-semibold text-rose-700" role="alert">
             {downloadError}
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={() => handleNavigate("My Profile")}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-[#faf8f5]"
-        >
-          <Pencil size={13} className="text-[#c84b31]" />
-          <span>Edit Profile</span>
-        </button>
+        {!isEmployerView && (
+          <button
+            type="button"
+            onClick={() => handleNavigate("My Profile")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-[#faf8f5]"
+          >
+            <Pencil size={13} className="text-[#c84b31]" />
+            <span>Edit Profile</span>
+          </button>
+        )}
 
         <button
           type="button"

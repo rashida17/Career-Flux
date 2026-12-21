@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { FileSearch, Search } from "lucide-react";
 import ApplicantCard from "../components/ApplicantCard";
 import Dropdown from "../components/Dropdown";
@@ -17,6 +18,7 @@ const toTime = (value) => {
  *  - onStatusChange(applicant, newStatus): same handler the dashboard passes to ApplicantCard
  */
 export default function AllApplications({ applicants = [], onStatusChange }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All");
   const [job, setJob] = useState("All");
@@ -189,6 +191,11 @@ console.log("ALL APPLICATIONS DATA:", applicants);
                 key={applicant.id}
                 applicant={applicant}
                 onStatusChange={onStatusChange}
+                onOpen={(selected) => {
+                  if (selected.seekerId) {
+                    navigate(`/employerdashboard/jobseeker-profile?seekerId=${encodeURIComponent(selected.seekerId)}&from=all-applications`);
+                  }
+                }}
               />
             ))}
           </div>

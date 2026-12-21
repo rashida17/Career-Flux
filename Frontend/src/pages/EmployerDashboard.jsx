@@ -13,6 +13,7 @@ import ReportsComplaints from "./ReportsComplaints";
 import MyPostedJobs from "./MyPostedJobs";
 import AllApplications from "./AllApplications";
 import SearchCandidates from "./SearchCandidate";
+import JobSeekerProfilePage from "./JobSeekerProfilePage";
 import LiveCount from "../components/LiveCount";
 
 import {
@@ -455,6 +456,7 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [invitations, setInvitations] = useState([]);
   const [notice, setNotice] = useState("");
+  const [acceptedInvitationApplications, setAcceptedInvitationApplications] = useState(null);
 
   // Selected job being edited
   const [editingJob, setEditingJob] = useState(null);
@@ -490,6 +492,8 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const activeTab =
     (normalizedPath.startsWith("/employerdashboard/company/")
       ? "Company Public Profile"
+      : normalizedPath === "/employerdashboard/jobseeker-profile"
+        ? "Job Seeker Profile"
       : employerTabsByPath[normalizedPath]) ||
     routeAliases[normalizedPath] ||
     initialTab;
@@ -552,7 +556,9 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       try {
         setApplicationsLoading(true);
 
-        const token = localStorage.getItem("careerFluxToken");
+        const token =
+          localStorage.getItem("careerFluxToken") ||
+          sessionStorage.getItem("careerFluxToken");
 
         if (!token) {
           throw new Error("Your session has expired. Please sign in again.");
@@ -605,43 +611,52 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       };
     }
 
-    Promise.all([
-      fetch(`${API}/api/jobs/my-jobs`, {
-        headers: { Authorization: `Bearer ${token}` },
-      }).then(async (response) => {
-        const data = await response.json();
+    const loadDashboardData = async () => {
+      try {
+        const [jobsResponse, invitationsResponse] = await Promise.all([
+          fetch(`${API}/api/jobs/my-jobs`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${API}/api/employer/invitations`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+        const [jobsData, invitationsData] = await Promise.all([
+          jobsResponse.json(),
+          invitationsResponse.json(),
+        ]);
 
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to load posted jobs.");
+        if (!jobsResponse.ok) {
+          throw new Error(jobsData.message || "Unable to load posted jobs.");
         }
-
-        return data.jobs || [];
-      }),
-
-      fetch(`${API}/api/employer/invitations`, {
-        headers: { Authorization: `Bearer ${token}` },
-      }).then(async (response) => {
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to load invitations.");
+        if (!invitationsResponse.ok) {
+          throw new Error(invitationsData.message || "Unable to load invitations.");
         }
-
-        return data.invitations || [];
-      }),
-    ])
-      .then(([jobs, invitationRows]) => {
         if (!alive) return;
 
-        setPostedJobs(jobs);
-        setInvitations(invitationRows);
-      })
-      .catch((error) => {
+        setPostedJobs(jobsData.jobs || []);
+        setInvitations(invitationsData.invitations || []);
+        setAcceptedInvitationApplications(
+          Number.isFinite(Number(invitationsData.acceptedApplications))
+            ? Number(invitationsData.acceptedApplications)
+            : null,
+        );
+      } catch (error) {
         if (alive) setNotice(error.message);
-      });
+      }
+    };
+
+    loadDashboardData();
+    const refreshTimer = setInterval(loadDashboardData, 30000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") loadDashboardData();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
 
     return () => {
       alive = false;
+      clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
   }, []);
 
@@ -810,9 +825,11 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
 
   const closedPostedJobs = postedJobs.length - activePostedJobs;
 
-  const acceptedInvitations = invitations.filter((invitation) =>
-    ["accepted", "Accepted"].includes(invitation.status)
-  ).length;
+  const acceptedInvitations =
+    acceptedInvitationApplications ??
+    invitations.filter(
+      (invitation) => String(invitation.status || "").trim().toLowerCase() === "accepted",
+    ).length;
 
   const employerStats = [
     {
@@ -1001,9 +1018,15 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
         <SearchCandidates
           onNotify={setNotice}
           onViewProfile={(candidate) => {
-            // Existing profile-view handling
+            if (candidate.userId) {
+              navigate(`/employerdashboard/jobseeker-profile?seekerId=${encodeURIComponent(candidate.userId)}&from=search-candidates`);
+            }
           }}
         />
+      )}
+
+      {activeTab === "Job Seeker Profile" && (
+        <JobSeekerProfilePage isEmployerView />
       )}
 
       {/* DASHBOARD */}
@@ -1100,6 +1123,11 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
                     key={applicant.id}
                     applicant={applicant}
                     onStatusChange={handleApplicantStatusChange}
+                    onOpen={(selected) => {
+                      if (selected.seekerId) {
+                        navigate(`/employerdashboard/jobseeker-profile?seekerId=${encodeURIComponent(selected.seekerId)}&from=all-applications`);
+                      }
+                    }}
                   />
                 ))}
               </div>

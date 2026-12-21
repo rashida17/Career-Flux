@@ -2,38 +2,13 @@ import { useState } from "react";
 import {
   Briefcase,
   Check,
-  CheckCircle2,
-  Clock,
+  GraduationCap,
   MapPin,
   Send,
   UserRound,
-  XCircle,
 } from "lucide-react";
 
-const statusStyles = {
-  none: {
-    label: "Not Contacted",
-    className: "bg-stone-100 text-slate-500 border-stone-200",
-    icon: null,
-  },
-  pending: {
-    label: "Invite Sent",
-    className: "bg-brand-100 text-brand-800 border-brand-200",
-    icon: Clock,
-  },
-  accepted: {
-    label: "Invite Accepted",
-    className: "bg-brand-500 text-white border-brand-500",
-    icon: CheckCircle2,
-  },
-  declined: {
-    label: "Invite Declined",
-    className: "bg-brand-900 text-brand-50 border-brand-900",
-    icon: XCircle,
-  },
-};
-
-function CandidateAvatar({ image, name, className = "h-11 w-11" }) {
+function CandidateAvatar({ image, name, className = "h-12 w-12" }) {
   const [failed, setFailed] = useState(false);
 
   if (image && !failed) {
@@ -42,7 +17,7 @@ function CandidateAvatar({ image, name, className = "h-11 w-11" }) {
         src={image}
         alt={name}
         onError={() => setFailed(true)}
-        className={`${className} shrink-0 rounded-xl border border-brand-100 object-cover`}
+        className={`${className} shrink-0 rounded-xl object-cover ring-2 ring-white`}
       />
     );
   }
@@ -50,26 +25,10 @@ function CandidateAvatar({ image, name, className = "h-11 w-11" }) {
   return (
     <div
       aria-label={`${name} (no photo)`}
-      className={`${className} flex shrink-0 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-brand-500`}
+      className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 ring-2 ring-white`}
     >
-      <UserRound size={20} />
+      <UserRound size={25} />
     </div>
-  );
-}
-
-function StatusBadge({ status }) {
-  const style = status !== "none"
-    ? statusStyles.pending
-    : statusStyles.none;
-  const { label, className, icon: Icon } = style;
-  const displayedLabel = status !== "none" ? "Invite Sent" : label;
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-bold ${className}`}
-    >
-      {Icon && <Icon size={12} />}
-      {displayedLabel}
-    </span>
   );
 }
 
@@ -79,101 +38,87 @@ export default function CandidateCard({
   onOpen,
   onInvite,
 }) {
-  const handleKey = (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onOpen(candidate);
-    }
-  };
-
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(candidate)}
-      onKeyDown={handleKey}
-      aria-label={`View profile of ${candidate.name}`}
-      // className="group flex cursor-pointer flex-col justify-between space-y-4 
-      // rounded-2xl border border-stone-200 bg-white p-5 shadow-sm outline-none 
-      // transition hover:border-brand-500/40 focus-visible:border-brand-500 
-      // focus-visible:ring-2 focus-visible:ring-brand-100"
-      className="group flex h-full min-h-[232px] w-full cursor-pointer flex-col 
-      justify-between space-y-4 rounded-2xl border border-stone-200 bg-white 
-      p-5 shadow-sm outline-none transition hover:border-brand-500/40
-       focus-visible:border-brand-500 focus-visible:ring-2
-        focus-visible:ring-brand-100"
-    >
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center space-x-3">
-            <CandidateAvatar image={candidate.image} name={candidate.name} />
-            <div className="min-w-0">
-              <h4 className="truncate text-sm font-bold text-slate-900 transition group-hover:text-brand-500">
-                {candidate.name}
-              </h4>
-              <p className="truncate text-[11px] text-slate-400">
-                {candidate.role}
+    <article className="rounded-xl border border-stone-200 bg-stone-50/60 p-3 transition hover:border-brand-200">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-5">
+        <div className="flex min-w-0 items-start gap-3">
+          <CandidateAvatar image={candidate.image} name={candidate.name} />
+          <div className="min-w-0">
+            <button
+              type="button"
+              onClick={() => onOpen(candidate)}
+              className="break-words text-left text-sm font-bold text-slate-900 hover:text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+            >
+              {candidate.name}
+            </button>
+            <p className="mt-1 flex items-start gap-1 text-xs leading-5 text-slate-500">
+              <GraduationCap size={14} className="mt-0.5 shrink-0" />
+              <span>Role: {candidate.role || candidate.targetRole || "Not specified"}</span>
+            </p>
+            {candidate.aiMatchScore ? (
+              <p className="mt-1 text-[11px] font-bold text-brand-600">
+                {candidate.aiMatchScore}% Match
               </p>
-            </div>
+            ) : null}
           </div>
-
-          {candidate.aiMatchScore ? (
-            <span className="shrink-0 rounded-lg border border-brand-200 bg-brand-100 px-2.5 py-0.5 text-[10px] font-bold text-brand-800">
-              {candidate.aiMatchScore}% Match
-            </span>
-          ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-          <span className="flex items-center gap-1">
-            <Briefcase size={12} className="text-slate-400" /> {candidate.exp}
-          </span>
-          <span className="flex items-center gap-1">
-            <MapPin size={12} className="text-brand-500" /> {candidate.location}
-          </span>
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Skills
-          </p>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {candidate.skills.map((skill) => {
+        <div className="min-w-0 lg:border-l lg:border-stone-200 lg:pl-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Skills</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {(candidate.skills || []).slice(0, 5).map((skill) => {
               const isMatch = requiredSkills.some(
-                (r) => r.toLowerCase() === skill.toLowerCase(),
+                (required) => required.toLowerCase() === skill.toLowerCase(),
               );
               return (
                 <span
                   key={skill}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold ${
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${
                     isMatch
                       ? "border-brand-200 bg-brand-50 text-brand-700"
-                      : "border-stone-200 bg-stone-50 text-slate-600"
+                      : "border-stone-200 bg-white text-slate-600"
                   }`}
                 >
-                  {isMatch && <Check size={10} />} {skill}
+                  {isMatch && <Check size={10} />}
+                  {skill}
                 </span>
               );
             })}
+            {(!candidate.skills || candidate.skills.length === 0) && (
+              <span className="text-xs text-slate-500">Not specified</span>
+            )}
           </div>
         </div>
-      </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-        <StatusBadge status={candidate.status} />
+        <div className="min-w-0 lg:border-l lg:border-stone-200 lg:pl-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Experience</p>
+          <p className="mt-1 flex items-center gap-1 text-sm font-bold text-slate-800">
+            <Briefcase size={14} className="text-slate-400" />
+            {candidate.exp || "Not specified"}
+          </p>
+          <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+            <MapPin size={13} className="text-brand-500" />
+            {candidate.location || "Location not specified"}
+          </p>
+        </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onInvite(candidate);
-          }}
-          className="flex shrink-0 items-center space-x-1 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-brand-600"
-        >
-          <Send size={12} />
-          <span>Invite</span>
-        </button>
+        <div className="flex flex-col items-stretch gap-2 lg:items-end">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onInvite(candidate);
+            }}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-brand-600"
+          >
+            <Send size={13} />
+            Invite
+          </button>
+          <span className="text-center text-[10px] font-medium text-slate-500 lg:text-right">
+            {candidate.status && candidate.status !== "none" ? "Invite sent" : "Not invited"}
+          </span>
+        </div>
       </div>
-    </div>
+    </article>
   );
 }

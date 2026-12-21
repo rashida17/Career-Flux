@@ -11,8 +11,9 @@ const fields = [
   { name: "fullName", label: "Full Name", icon: User, placeholder: "Your full name", autoComplete: "name" },
   { name: "jobTitle", label: "Job Title / Designation", icon: Briefcase, placeholder: "e.g. Head of Talent Acquisition" },
   countryFieldConfig("phoneCode"),
-  { name: "city", label: "City", icon: MapPin, placeholder: "City", optional: true },
-  { name: "email", label: "Work Email", type: "email", icon: Mail, placeholder: "you@company.com", autoComplete: "email" },
+  { name: "city", label: "City", icon: MapPin, placeholder: "City", requiredMessage: "Please enter your city." },
+  { name: "address", label: "Address", icon: MapPin, placeholder: "Street, building, area", optional: true, autoComplete: "street-address" },
+  { name: "email", label: "Work Email", type: "email", icon: Mail, placeholder: "you@company.com", autoComplete: "email", readOnly: true },
   phoneFieldConfig({
     name: "phone",
     codeField: "phoneCode",
@@ -77,6 +78,22 @@ function PhotoUpload({ photo, setPhoto }) {
   );
 }
 
+function getSignedInEmail() {
+  const raw =
+    localStorage.getItem("careerFluxUser") ||
+    sessionStorage.getItem("careerFluxUser");
+
+  if (!raw) return "";
+
+  try {
+    const parsed = JSON.parse(raw);
+    const user = parsed.user || parsed.data?.user || parsed;
+    return user?.email || "";
+  } catch {
+    return "";
+  }
+}
+
 export default function EmployerProfileForm({
   initialValues,
   onSave,
@@ -84,6 +101,8 @@ export default function EmployerProfileForm({
   completedSections,
   onCompletionChange,
 }) {
+  const signedInEmail = getSignedInEmail();
+
   const handleSave = async (values) => {
     const result = await onSave?.(values);
     if (result === false) return false;
@@ -137,6 +156,7 @@ export default function EmployerProfileForm({
       initialValues={{
         photo: "",
         ...initialValues,
+        email: signedInEmail || initialValues?.email || "",
         country: initialValues?.country || "Pakistan",
         phoneCode: initialValues?.phoneCode || "+92",
       }}

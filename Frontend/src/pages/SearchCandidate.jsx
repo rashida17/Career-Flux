@@ -61,8 +61,19 @@ export default function SearchCandidates({ onViewProfile }) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  /* Fetch from backend (debounced) when a filter or the page changes */
+  const hasSearchCriteria =
+    Boolean(query.trim()) || Boolean(role) || Boolean(exp) || Boolean(loc) || skills.length > 0;
+
+  /* Fetch from backend (debounced) when a search or filter changes */
   useEffect(() => {
+    if (!hasSearchCriteria) {
+      setCandidates([]);
+      setTotal(0);
+      setPages(1);
+      setLoading(false);
+      return undefined;
+    }
+
     const params = new URLSearchParams({ page });
     if (query.trim()) params.set("q", query.trim());
     if (role) params.set("role", role);
@@ -91,7 +102,7 @@ export default function SearchCandidates({ onViewProfile }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, role, exp, loc, skills, page]);
+  }, [query, role, exp, loc, skills, page, hasSearchCriteria]);
 
   /* Any filter change goes back to page 1 */
   const manual = (setter) => (value) => {
@@ -171,9 +182,14 @@ export default function SearchCandidates({ onViewProfile }) {
           </p>
         </div>
 
-        <div className="flex w-full justify-center">
-          <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)]">
+        {/* Search and candidate cards */}
+        <div className="min-w-0 space-y-4">
+          <div className="flex w-full items-center gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
             <div className="flex flex-1 items-center rounded-xl border border-stone-200 bg-cream px-4 py-2.5 transition focus-within:border-brand-500 focus-within:bg-white">
+              <Search size={16} className="mr-2 shrink-0 text-slate-400" />
               <input
                 type="text"
                 value={query}
@@ -186,30 +202,29 @@ export default function SearchCandidates({ onViewProfile }) {
               type="button"
               title="Search candidates"
               aria-label="Search candidates"
-              onClick={() => notify(`Found ${total} candidates.`)}
+              onClick={() => notify(hasSearchCriteria ? `Found ${total} candidates.` : "Enter a search or select a filter.")}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white transition hover:bg-brand-600"
             >
               <Search size={16} />
             </button>
           </div>
-        </div>
-      </div>
 
-      <div className="flex items-center justify-between px-1">
-        <LiveCount>Candidate Results ({total})</LiveCount>
-        <button
-          type="button"
-          onClick={resetFilters}
-          className="text-xs font-bold text-brand-500 hover:underline"
-        >
-          Reset Filters
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        {/* Candidate cards */}
-        <div className="space-y-4 lg:col-span-2">
-          {loading && candidates.length === 0 ? (
+          {hasSearchCriteria && (
+            <div className="flex items-center justify-between px-1">
+              <LiveCount>Candidate Results ({total})</LiveCount>
+              <button type="button" onClick={resetFilters} className="text-xs font-bold text-brand-500 hover:underline">
+                Reset Filters
+              </button>
+            </div>
+          )}
+          {!hasSearchCriteria ? (
+            <div className="rounded-2xl border border-dashed border-stone-200 bg-white p-8 text-center">
+              <p className="text-sm font-bold text-slate-700">Search for candidates</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Enter a keyword or choose a filter to view candidate cards.
+              </p>
+            </div>
+          ) : loading && candidates.length === 0 ? (
             <p className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-slate-400 shadow-sm">
               Loading candidates...
             </p>
@@ -224,11 +239,7 @@ export default function SearchCandidates({ onViewProfile }) {
               </p>
             </div>
           ) : (
-            <div
-              className={`grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),280px))] justify-center gap-4 transition-opacity ${
-                loading ? "opacity-60" : ""
-              }`}
-            >
+            <div className={`space-y-3 transition-opacity ${loading ? "opacity-60" : ""}`}>
               {candidates.map((candidate) => (
                 <CandidateCard
                   key={candidate.id}
@@ -241,7 +252,7 @@ export default function SearchCandidates({ onViewProfile }) {
             </div>
           )}
 
-          {pages > 1 && (
+          {hasSearchCriteria && pages > 1 && (
             <div className="flex items-center justify-center gap-3 text-xs font-bold">
               <button
                 type="button"

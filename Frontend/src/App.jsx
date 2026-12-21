@@ -129,6 +129,11 @@ export default function App() {
               />
 
               <Route
+                path="/employerdashboard/jobseeker-profile"
+                element={protect("employer", <EmployerDashboard />)}
+              />
+
+              <Route
                 path="/employerdashboard/reports-complaints"
                 element={protect("employer", <EmployerDashboard />)}
               />

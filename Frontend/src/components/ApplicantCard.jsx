@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import Dropdown from "./Dropdown";
 
-export default function ApplicantCard({ applicant, onStatusChange }) {
+export default function ApplicantCard({ applicant, onStatusChange, onOpen }) {
   const isShortlisted = applicant.status === "Shortlisted";
   const isRejected = applicant.status === "Rejected";
 
@@ -80,9 +80,13 @@ export default function ApplicantCard({ applicant, onStatusChange }) {
           )}
 
           <div className="min-w-0">
-            <h3 className="break-words text-sm font-bold text-slate-900">
+            <button
+              type="button"
+              onClick={() => onOpen?.(applicant)}
+              className="break-words text-left text-sm font-bold text-slate-900 hover:text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+            >
               {applicantName}
-            </h3>
+            </button>
 
             <p className="mt-1 flex items-start gap-1 text-xs leading-5 text-slate-500">
               <GraduationCap size={14} className="mt-0.5 shrink-0" />

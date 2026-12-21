@@ -22,13 +22,11 @@ export default function CandidateInvitationModal({ candidate, onClose, onSend })
   /* load this employer's open jobs */
   useEffect(() => {
     let active = true;
-    api("/employer/jobs/open")
+    api(`/employer/jobs/open?candidateId=${encodeURIComponent(candidate.id)}`)
       .then((data) => {
         if (!active) return;
-        const invited = new Set(candidate.invitedJobIds || []);
-        const available = data.filter((openJob) => !invited.has(String(openJob._id)));
-        setJobs(available);
-        setJob(available[0]?._id || "");
+        setJobs(data);
+        setJob(data[0]?._id || "");
       })
       .catch((e) => active && setError(e.message))
       .finally(() => active && setJobsLoading(false));
