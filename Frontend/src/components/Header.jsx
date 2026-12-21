@@ -117,7 +117,7 @@ function HeaderLogo({ isAuthenticated, onDashboard, navigate }) {
       <img
         src="/CareerFlux-logo-transparent.png"
         alt="CareerFlux"
-        className="h-9 w-auto max-w-[155px] object-contain transition-transform duration-200 group-hover:scale-[1.03] sm:h-10 sm:max-w-[175px]"
+       className="h-14 w-auto max-w-[220px] object-contain transition-transform duration-200 group-hover:scale-[1.03] sm:h-16 sm:max-w-[250px]"
       />
     </button>
   );

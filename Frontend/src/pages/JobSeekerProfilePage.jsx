@@ -165,7 +165,7 @@ function SidebarHeading({ children }) {
 
 function MainHeading({ children }) {
   return (
-    <h2 className="mb-4 border-b-2 border-[#c84b31] pb-1.5 text-sm font-extrabold uppercase tracking-[0.16em] text-stone-900">
+    <h2 className="mb-4 border-b-2 border-[#c84b31] pb-1.5 text-base font-extrabold uppercase tracking-[0.16em] text-stone-900">
       {children}
     </h2>
   );
@@ -254,6 +254,7 @@ function ProfileView({
             >
               {contactItems.length > 0 && (
                 <section>
+                  <SidebarHeading>Contact Information</SidebarHeading>
                   <ul className="space-y-2.5 text-xs font-medium text-stone-800">
                     {contactItems.map(({ icon: Icon, text }) => (
                       <li key={text} className="flex items-start gap-2.5">
@@ -351,12 +352,12 @@ function ProfileView({
           {(profile.full_name || profile.target_role) && (
             <header className="mb-8">
               {profile.full_name && (
-                <h1 className="text-4xl font-extrabold uppercase leading-[1.05] tracking-tight text-stone-950 sm:text-5xl">
+                <h1 className="text-2xl font-extrabold uppercase leading-tight tracking-tight text-stone-950">
                   {profile.full_name}
                 </h1>
               )}
               {profile.target_role && (
-                <p className="mt-2 text-lg font-semibold text-[#c84b31]">
+                <p className="mt-2 text-base font-semibold text-[#c84b31]">
                   {profile.target_role}
                 </p>
               )}
@@ -367,7 +368,7 @@ function ProfileView({
             {profile.bio && (
               <section>
                 <MainHeading>Professional Summary</MainHeading>
-                <p className="text-[13px] leading-relaxed text-stone-700">
+                <p className="text-sm leading-relaxed text-stone-700">
                   {profile.bio}
                 </p>
               </section>
@@ -391,7 +392,7 @@ function ProfileView({
                             </p>
                           )}
                           {exp.title && (
-                            <p className="text-sm font-extrabold text-stone-900">
+                            <p className="text-[13.5px] font-bold text-stone-900">
                               {exp.title}
                             </p>
                           )}
@@ -420,7 +421,7 @@ function ProfileView({
                   {projects.map((ev, idx) => (
                     <div key={ev._id || idx}>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <p className="text-sm font-extrabold text-stone-900">
+                        <p className="text-[13.5px] font-bold text-stone-900">
                           {ev.evidence_title}
                         </p>
                         {ev.skillName && (
@@ -844,7 +845,7 @@ export default function JobSeekerProfilePage({
       data-role={role}
       data-user={user?.name || ""}
       style={{
-        fontFamily: 'var(--font-sans, "Plus Jakarta Sans", Inter, sans-serif)',
+        fontFamily: '"Plus Jakarta Sans", Inter, sans-serif',
       }}
       className="mx-auto max-w-6xl space-y-5 font-sans text-stone-900"
     >
