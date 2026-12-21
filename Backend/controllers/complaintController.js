@@ -1,22 +1,54 @@
 
+import mongoose from "mongoose";
 import Complaint from "../models/Complaint.js";
+import Job from "../models/Job.js";
+import CompanyProfile from "../models/CompanyProfile.js";
 
-// 1. Submit a new complaint (Employer)
+const EMPLOYER_CATEGORIES = [
+  "Fake or Misleading Information",
+  "Fraudulent Documents",
+  "Unprofessional Behaviour",
+  "Harassment or Misconduct",
+  "Repeated No-Shows",
+  "Spam or Fake Applications",
+  "Other",
+];
+
+const JOBSEEKER_CATEGORIES = [
+  "Fake or Scam Job Posting",
+  "Misleading Job Description or Salary",
+  "Fraudulent Company Information",
+  "Unprofessional Behaviour",
+  "Harassment or Misconduct",
+  "Discrimination or Unfair Treatment",
+  "Fee or Payment Demand",
+  "No Response After Interview",
+  "Other",
+];
+
+// 1. Submit complaint (Employer or Job Seeker)
 export const submitComplaint = async (req, res, next) => {
   try {
     const {
+      job,
+      jobId,
       jobSeekerName,
       jobSeekerEmail,
-      jobTitle,
       category,
       description,
     } = req.body;
 
-    // Required field validation
+    const userRole = req.user.role;
+
+    if (!["employer", "jobseeker"].includes(userRole)) {
+      return res.status(403).json({
+        message: "Only employers and job seekers can submit complaints.",
+      });
+    }
+
+    // Validate common required fields
     if (
-      !jobSeekerName?.trim() ||
-      !jobSeekerEmail?.trim() ||
-      !jobTitle?.trim() ||
+      (!job && !jobId?.trim()) ||
       !category ||
       !description?.trim()
     ) {
@@ -25,21 +57,107 @@ export const submitComplaint = async (req, res, next) => {
       });
     }
 
-    if (description.trim().length < 20 || description.trim().length > 1000) {
+    if (
+      description.trim().length < 20 ||
+      description.trim().length > 1000
+    ) {
       return res.status(400).json({
         message: "Description must be between 20 and 1000 characters.",
       });
     }
 
-    const complaint = await Complaint.create({
-      submittedBy: req.user._id,
-      jobSeekerName,
-      jobSeekerEmail,
-      jobTitle,
-      category,
-      description,
+    // Validate category according to user role
+    const allowedCategories =
+      userRole === "employer"
+        ? EMPLOYER_CATEGORIES
+        : JOBSEEKER_CATEGORIES;
 
-      // Optional evidence uploaded to Cloudinary
+    if (!allowedCategories.includes(category)) {
+      return res.status(400).json({
+        message: "Invalid complaint category for your account.",
+      });
+    }
+
+    // Find actual job from database
+    const jobReference =
+      typeof job === "object" && job !== null
+        ? job._id
+        : job;
+
+    let jobQuery = null;
+
+    if (
+      jobReference &&
+      mongoose.isValidObjectId(jobReference)
+    ) {
+      jobQuery = { _id: jobReference };
+    } else if (jobId?.trim()) {
+      jobQuery = { jobId: jobId.trim() };
+    }
+
+    if (!jobQuery) {
+      return res.status(400).json({
+        message: "A valid Job ID or job reference is required.",
+      });
+    }
+
+    const selectedJob = await Job.findOne(jobQuery).populate(
+      "employer",
+      "name email"
+    );
+
+    if (!selectedJob) {
+      return res.status(404).json({
+        message: "Selected job not found.",
+      });
+    }
+
+    if (!selectedJob.jobId) {
+      return res.status(400).json({
+        message: "This job does not have a Job ID assigned.",
+      });
+    }
+
+    if (!selectedJob.employer) {
+      return res.status(400).json({
+        message: "Company information for this job is unavailable.",
+      });
+    }
+
+    // Employer can only report a job seeker against their own job
+    if (
+      userRole === "employer" &&
+      selectedJob.employer._id.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        message: "You can only report a job seeker against your own job.",
+      });
+    }
+
+    // Fetch actual company information
+    const company = await CompanyProfile.findOne({
+      user: selectedJob.employer._id,
+    }).select("companyName");
+
+    const actualCompanyName =
+      company?.companyName ||
+      selectedJob.employer.name ||
+      "";
+
+    const actualCompanyEmail =
+      selectedJob.employer.email || "";
+
+    let complaintData = {
+      submittedBy: req.user._id,
+      submittedByRole: userRole,
+
+      job: selectedJob._id,
+      jobId: selectedJob.jobId,
+      jobTitle: selectedJob.title,
+
+      category,
+      description: description.trim(),
+
       evidence: req.file
         ? {
             fileName: req.file.originalname,
@@ -48,9 +166,34 @@ export const submitComplaint = async (req, res, next) => {
             size: req.file.size,
           }
         : undefined,
-    });
+    };
 
-    res.status(201).json({
+    if (userRole === "employer") {
+      // Employer reports a job seeker
+      if (
+        !jobSeekerName?.trim() ||
+        !jobSeekerEmail?.trim()
+      ) {
+        return res.status(400).json({
+          message: "Job seeker name and email are required.",
+        });
+      }
+
+      complaintData.jobSeekerName = jobSeekerName.trim();
+      complaintData.jobSeekerEmail =
+        jobSeekerEmail.trim().toLowerCase();
+    }
+
+    if (userRole === "jobseeker") {
+      // Job Seeker reports an employer/company
+      // Identity comes from the authenticated account, not the form.
+      complaintData.companyName = actualCompanyName;
+      complaintData.companyEmail = actualCompanyEmail;
+    }
+
+    const complaint = await Complaint.create(complaintData);
+
+    return res.status(201).json({
       message: "Complaint submitted successfully!",
       complaint,
     });
@@ -59,14 +202,17 @@ export const submitComplaint = async (req, res, next) => {
   }
 };
 
-// 2. Get complaints submitted by logged-in employer
+// 2. Get complaints submitted by the logged-in user
+// Works for both Employer and Job Seeker
 export const getEmployerComplaints = async (req, res, next) => {
   try {
     const complaints = await Complaint.find({
       submittedBy: req.user._id,
-    }).sort({ createdAt: -1 });
+    })
+      .populate("job", "jobId title")
+      .sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       count: complaints.length,
       complaints,
     });
@@ -79,10 +225,11 @@ export const getEmployerComplaints = async (req, res, next) => {
 export const getAllComplaints = async (req, res, next) => {
   try {
     const complaints = await Complaint.find()
-      .populate("submittedBy", "name email")
+      .populate("submittedBy", "name email role")
+      .populate("job", "jobId title employer")
       .sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.status(200).json({
       count: complaints.length,
       complaints,
     });
@@ -119,7 +266,9 @@ export const updateComplaintStatus = async (req, res, next) => {
         new: true,
         runValidators: true,
       }
-    );
+    )
+      .populate("submittedBy", "name email role")
+      .populate("job", "jobId title employer");
 
     if (!complaint) {
       return res.status(404).json({
@@ -127,7 +276,7 @@ export const updateComplaintStatus = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       message: "Complaint status updated successfully.",
       complaint,
     });

@@ -17,7 +17,7 @@ const statusStyles = {
     icon: null,
   },
   pending: {
-    label: "Invite Sent (Pending)",
+    label: "Invite Sent",
     className: "bg-brand-100 text-brand-800 border-brand-200",
     icon: Clock,
   },
@@ -58,17 +58,17 @@ function CandidateAvatar({ image, name, className = "h-11 w-11" }) {
 }
 
 function StatusBadge({ status }) {
-  const {
-    label,
-    className,
-    icon: Icon,
-  } = statusStyles[status] ?? statusStyles.none;
+  const style = status !== "none"
+    ? statusStyles.pending
+    : statusStyles.none;
+  const { label, className, icon: Icon } = style;
+  const displayedLabel = status !== "none" ? "Invite Sent" : label;
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-bold ${className}`}
     >
       {Icon && <Icon size={12} />}
-      {label}
+      {displayedLabel}
     </span>
   );
 }

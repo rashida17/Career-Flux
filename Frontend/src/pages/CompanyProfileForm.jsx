@@ -1,12 +1,18 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, Building, Building2, Calendar, Factory, Globe, Landmark, Mail, MapPin, Phone, Users,
+  ArrowRight, Building, Building2, Calendar, Factory, Globe, Landmark, Mail, MapPin, Users,
 } from "lucide-react";
 import FormLayout from "../components/FormLayout";
+import {
+  countryFieldConfig,
+  phoneFieldConfig,
+  toE164,
+} from "../components/ProfileLocationPhoneFields";
 
 const fields = [
   {
-    name: "logo", type: "file", full: true,
+    name: "logo", label: "Company Logo", type: "file", full: true,
+    requiredMessage: "Please upload your company logo.",
     render: ({ label, value, setValue, error }) => (
       <LogoUpload label={label} logo={value} setLogo={setValue} error={error} />
     ),
@@ -35,10 +41,16 @@ const fields = [
   },
   // { name: "department", label: "Department", icon: Layers, placeholder: "e.g. Human Resources" },
     { name: "website", label: "Company Website URL", type: "url", icon: Globe, placeholder: "https://yourcompany.com", optional: true },
-  { name: "location", label: "Location", icon: MapPin, placeholder: "City, Country" },
+  { name: "city", label: "City", icon: MapPin, placeholder: "City", requiredMessage: "Please enter your city." },
+  countryFieldConfig("contactPhoneCode"),
   { name: "address", label: "Office Address", icon: Building, placeholder: "Street, building, area", optional: true, autoComplete: "street-address" },
   { name: "contactEmail", label: "Company Contact Email", type: "email", icon: Mail, placeholder: "hr@yourcompany.com", autoComplete: "email" },
-  { name: "contactPhone", label: "Company Phone Number", type: "tel", icon: Phone, placeholder: "+92 300 1234567", autoComplete: "tel" },
+  phoneFieldConfig({
+    name: "contactPhone",
+    codeField: "contactPhoneCode",
+    label: "Company Phone Number",
+    requiredMessage: "Company phone number is required.",
+  }),
   {
     name: "bio", label: "About Company Bio", type: "textarea", maxLength: 600, minLength: 30,
     placeholder: "Tell candidates what your company does, your culture and what makes it a great place to work.",
@@ -53,7 +65,16 @@ const fields = [
 function LogoUpload({ label, logo, setLogo, error: requiredError }) {
   const fileRef = useRef(null);
   const [error, setError] = useState("");
-  const preview = useMemo(() => (logo instanceof File ? URL.createObjectURL(logo) : logo), [logo]);
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (logo instanceof File) {
+      const url = URL.createObjectURL(logo);
+      setPreview(url);
+      return () => URL.revokeObjectURL(url);
+    }
+    setPreview(logo || "");
+    return undefined;
+  }, [logo]);
   const handleLogo = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -98,8 +119,9 @@ function LogoUpload({ label, logo, setLogo, error: requiredError }) {
         </div>
         <input ref={fileRef} type="file" accept="image/png,image/jpeg" onChange={handleLogo} className="hidden" />
         <p className="mt-2 text-xs text-stone-400">Required. PNG or JPG, up to 2MB</p>
-        {error && <p className="mt-1 text-sm font-semibold text-brand-700">{error}</p>}
-        {requiredError && <p className="mt-1 text-sm font-semibold text-brand-700">{requiredError}</p>}
+        {(error || requiredError) && (
+          <p className="mt-1 text-sm font-semibold text-brand-700">{error || requiredError}</p>
+        )}
       </div>
     </div>
   );
@@ -138,6 +160,13 @@ export default function CompanyProfileForm({
   completedSections,
   onCompletionChange,
 }) {
+  const normalizedInitialValues = {
+    ...initialValues,
+    country: initialValues?.country || "Pakistan",
+    contactPhoneCode: initialValues?.contactPhoneCode || "+92",
+    city: initialValues?.city || initialValues?.location || "",
+  };
+
   return (
     <FormLayout
       title="Company Profile"
@@ -149,8 +178,12 @@ export default function CompanyProfileForm({
       completedSections={completedSections}
       onCompletionChange={onCompletionChange}
       fields={fields}
-      initialValues={{ ...initialValues, logo: initialValues?.logo || "" }}
-      onSubmit={onSave}
+      initialValues={{ ...normalizedInitialValues, logo: normalizedInitialValues.logo || "" }}
+      onSubmit={(values) => onSave({
+        ...values,
+        location: values.city,
+        contactPhoneE164: toE164(values.contactPhoneCode, values.contactPhone),
+      })}
       after={() => <PublicProfilePrompt onViewProfile={onViewProfile} />}
     />
   );

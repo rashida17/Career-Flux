@@ -7,6 +7,21 @@ import Job from "../models/Job.js";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^[+()\-\s\d]{7,20}$/;
 const TWO_MB = 2 * 1024 * 1024;
+const PHONE_LENGTHS = {
+  "+1": [10, 10], "+7": [10, 10], "+44": [10, 11],
+  "+92": [10, 11], "+971": [9, 9], "+966": [9, 9], "+91": [10, 10],
+};
+
+const validatePhoneForCode = (code, value) => {
+  if (!value?.trim()) return "Phone number is required.";
+  if (!PHONE_RE.test(value)) return "Enter a valid phone number.";
+  let digits = value.replace(/\D/g, "");
+  if (code === "+92" && digits.startsWith("0")) digits = digits.slice(1);
+  const [min, max] = PHONE_LENGTHS[code] || [7, 15];
+  if (digits.length < min || digits.length > max)
+    return `Enter ${min === max ? min : `${min}-${max}`} digits for ${code}.`;
+  return "";
+};
 
 /* ---------- helpers ---------- */
 const cloudStorageUrl = (url) => url || "";
@@ -33,8 +48,11 @@ const companyToForm = (c) =>
     industry: c.industry,
     website: c.website,
     location: c.location,
+    city: c.city || c.location,
+    country: c.country,
     address: c.address,
     contactEmail: c.contactEmail,
+    contactPhoneCode: c.contactPhoneCode || "+92",
     contactPhone: c.contactPhone,
     bio: c.bio,
     isVerified: c.isVerified,
@@ -45,6 +63,9 @@ const employerToForm = (e) =>
     fullName: e.fullName,
     jobTitle: e.jobTitle,
     email: e.email,
+    country: e.country,
+    city: e.city,
+    phoneCode: e.phoneCode || "+92",
     phone: e.phone,
     photo: cloudStorageUrl(e.photo),
   };
@@ -63,17 +84,21 @@ const toPublicProfile = (c, e) => ({
   website: (c.website || "").replace(/^https?:\/\//i, "").replace(/\/$/, ""),
   sector: c.industry,
   ownership: c.ownership,
-  hq: c.location,
+  hq: c.city || c.location,
+  city: c.city || c.location,
+  country: c.country || "",
   address: c.address,
   contactEmail: c.contactEmail,
-  contactPhone: c.contactPhone,
+  contactPhone: [c.contactPhoneCode, c.contactPhone].filter(Boolean).join(" "),
   isVerified: c.isVerified,
   about: (c.bio || "").split(/\n+/).filter(Boolean),
   recruiter: {
     name: e?.fullName || "Hiring Manager",
     role: e?.jobTitle || "Employer",
     email: e?.email || "",
-    phone: e?.phone || "",
+    phone: [e?.phoneCode, e?.phone].filter(Boolean).join(" "),
+    country: e?.country || "",
+    city: e?.city || "",
     avatar: cloudStorageUrl(e?.photo),
   },
 });
@@ -116,7 +141,8 @@ function validateCompany(b, { hasLogo, files }) {
   const need = (k, msg) => { if (!b[k]?.toString().trim()) err[k] = msg; };
 
   need("companyName", "Company name is required.");
-  need("location", "Location is required.");
+  if (!(b.city || b.location)?.trim()) err.city = "City is required.";
+  if (!b.country?.trim()) err.country = "Country is required.";
   need("contactEmail", "Company contact email is required.");
   need("contactPhone", "Company phone number is required.");
 
@@ -129,7 +155,10 @@ function validateCompany(b, { hasLogo, files }) {
   if (!INDUSTRIES.includes(b.industry)) err.industry = "Please select an industry.";
 
   if (b.contactEmail && !EMAIL_RE.test(b.contactEmail)) err.contactEmail = "Enter a valid email address.";
-  if (b.contactPhone && !PHONE_RE.test(b.contactPhone)) err.contactPhone = "Enter a valid phone number.";
+  if (b.contactPhone) {
+    const phoneError = validatePhoneForCode(b.contactPhoneCode || "+92", b.contactPhone);
+    if (phoneError) err.contactPhone = phoneError;
+  }
   if (b.website?.trim() && !/^https?:\/\/\S+\.\S+/i.test(normalizeWebsite(b.website))) err.website = "Enter a valid URL.";
 
   const bio = (b.bio || "").trim();
@@ -148,8 +177,12 @@ function validateEmployer(b, files) {
   if (!b.jobTitle?.trim()) err.jobTitle = "Job title is required.";
   if (!b.email?.trim()) err.email = "Work email is required.";
   else if (!EMAIL_RE.test(b.email)) err.email = "Enter a valid email address.";
+  if (!b.country?.trim()) err.country = "Country is required.";
   if (!b.phone?.trim()) err.phone = "Phone number is required.";
-  else if (!PHONE_RE.test(b.phone)) err.phone = "Enter a valid phone number.";
+  else {
+    const phoneError = validatePhoneForCode(b.phoneCode || "+92", b.phone);
+    if (phoneError) err.phone = phoneError;
+  }
   if (files?.photo?.[0]?.size > TWO_MB) err.photo = "Image must be 2MB or smaller.";
   return err;
 }
@@ -175,9 +208,12 @@ export const saveMyCompany = async (req, res) => {
     size: b.size,
     industry: b.industry,
     website: normalizeWebsite(b.website),
-    location: b.location.trim(),
+    location: (b.city || b.location).trim(),
+    city: (b.city || b.location).trim(),
+    country: b.country.trim(),
     address: (b.address || "").trim(),
     contactEmail: b.contactEmail.trim().toLowerCase(),
+    contactPhoneCode: (b.contactPhoneCode || "+92").trim(),
     contactPhone: b.contactPhone.trim(),
     bio: b.bio.trim(),
   };
@@ -215,6 +251,9 @@ export const saveMyEmployer = async (req, res) => {
     fullName: b.fullName.trim(),
     jobTitle: b.jobTitle.trim(),
     email: b.email.trim().toLowerCase(),
+    country: (b.country || "").trim(),
+    city: (b.city || "").trim(),
+    phoneCode: (b.phoneCode || "+92").trim(),
     phone: b.phone.trim(),
   };
   if (req.files?.photo?.[0]) update.photo = toCloudUrl(req.files.photo[0]);

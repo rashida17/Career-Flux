@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import {
   X,
@@ -9,18 +10,21 @@ import {
   AlertTriangle,
   Loader2,
   Info,
+  CheckCircle2,
 } from "lucide-react";
 
 import FormLayout from "../components/FormLayout";
 import JobCard from "../components/JobCard";
 import BrowseJobsControls from "../components/jobseeker/jobs/BrowseJobsControls";
-import JobDetailsDrawer from "../components/jobseeker/jobs/JobDetailsDrawer";
+import { JobDetailsPopup } from "./MyPostedJobs";
+
 import {
   fetchJobs,
   fetchMyApplications,
   getAuthToken,
   submitApplication,
 } from "../api/jobs";
+
 import { useAuth } from "../context/AuthContext";
 
 import {
@@ -28,6 +32,7 @@ import {
   hasProfileData,
   daysLeft,
 } from "../features/jobs/jobMatching";
+
 import { normalizeJob } from "../utils/jobUtils";
 
 const DEFAULT_PROFILE = {
@@ -54,6 +59,29 @@ const primaryBtn =
 const ghostBtn =
   "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500";
 
+/* ================= JOB ID HELPERS ================= */
+
+const getJobIdentifiers = (job) => {
+  if (!job) return [];
+
+  const identifiers = [
+    job.id,
+    job._id,
+    job.jobId,
+    job.job_id,
+  ];
+
+  return [
+    ...new Set(
+      identifiers
+        .filter(Boolean)
+        .map((id) => String(id).trim())
+    ),
+  ];
+};
+
+/* ================= REPORT MODAL ================= */
+
 function Modal({ open, onClose, children }) {
   useEffect(() => {
     if (!open) return;
@@ -72,7 +100,9 @@ function Modal({ open, onClose, children }) {
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/40 p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) =>
+        e.target === e.currentTarget && onClose()
+      }
       role="dialog"
       aria-modal="true"
     >
@@ -105,23 +135,30 @@ export default function BrowseJobs({
 }) {
   const outlet = useOutletContext() || {};
   const onNavigate = propOnNavigate || outlet.onNavigate;
+
   const [searchParams, setSearchParams] = useSearchParams();
+
   const { isAuthenticated, role, requestAccess } = useAuth();
 
   const [jobs, setJobs] = useState(null);
   const [loadState, setLoadState] = useState("loading");
 
   const [mode, setMode] = useState("all");
+
   const query = searchParams.get("search") || "";
+
   const setQuery = (value) => {
     const nextParams = new URLSearchParams(searchParams);
+
     if (value) {
       nextParams.set("search", value);
     } else {
       nextParams.delete("search");
     }
+
     setSearchParams(nextParams, { replace: true });
   };
+
   const [filters, setFilters] = useState({
     location: "",
     experience: "",
@@ -129,10 +166,19 @@ export default function BrowseJobs({
   });
 
   const [sort, setSort] = useState("newest");
-  const filtersKey = JSON.stringify([query, filters, sort, mode]);
+
+  const filtersKey = JSON.stringify([
+    query,
+    filters,
+    sort,
+    mode,
+  ]);
+
   const [showFilters, setShowFilters] = useState(false);
   const [visible, setVisible] = useState(PAGE_SIZE);
-  const [previousFiltersKey, setPreviousFiltersKey] = useState(filtersKey);
+
+  const [previousFiltersKey, setPreviousFiltersKey] =
+    useState(filtersKey);
 
   if (previousFiltersKey !== filtersKey) {
     setPreviousFiltersKey(filtersKey);
@@ -140,21 +186,33 @@ export default function BrowseJobs({
   }
 
   const [applied, setApplied] = useState(
-    () => new Set(Array.isArray(initialApplied) ? initialApplied.map(String) : [])
+    () =>
+      new Set(
+        Array.isArray(initialApplied)
+          ? initialApplied.map(String)
+          : []
+      )
   );
-  const [applicationsLoading, setApplicationsLoading] = useState(false);
+
+  const [applicationsLoading, setApplicationsLoading] =
+    useState(false);
 
   const [applyingId, setApplyingId] = useState(null);
+
   const openId = searchParams.get("job");
+
   const setOpenId = (id) => {
     const nextParams = new URLSearchParams(searchParams);
+
     if (id) {
       nextParams.set("job", String(id));
     } else {
       nextParams.delete("job");
     }
+
     setSearchParams(nextParams, { replace: true });
   };
+
   const [reportFor, setReportFor] = useState(null);
 
   const [aiState, setAiState] = useState({
@@ -200,12 +258,14 @@ export default function BrowseJobs({
     );
   };
 
-  /* Load jobs from backend DB */
+  /* ================= LOAD JOBS ================= */
+
   const load = async () => {
     setLoadState("loading");
 
     try {
       const token = getAuthToken();
+
       const { res, data } = await fetchJobs(token);
 
       if (!res.ok) {
@@ -228,12 +288,17 @@ export default function BrowseJobs({
 
   useEffect(() => {
     const timer = setTimeout(() => load(), 0);
+
     return () => clearTimeout(timer);
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /* Load logged-in Job Seeker applications */
+  /* ================= LOAD MY APPLICATIONS ================= */
+
   useEffect(() => {
+    let cancelled = false;
+
     const loadMyApplications = async () => {
       if (!isAuthenticated || role !== "jobseeker") {
         setApplied(new Set());
@@ -245,6 +310,7 @@ export default function BrowseJobs({
 
       if (!token) {
         setApplied(new Set());
+        setApplicationsLoading(false);
         return;
       }
 
@@ -265,30 +331,75 @@ export default function BrowseJobs({
             ? data.applications
             : [];
 
-        const appliedJobIds = applications
-          .map((application) => {
-            const jobId =
-              application.jobId ||
-              application.job?._id ||
-              application.job;
+        const appliedJobIds = new Set();
 
-            return jobId ? String(jobId) : null;
-          })
-          .filter(Boolean);
+        applications.forEach((application) => {
+          const job = application.job;
 
-        setApplied(new Set(appliedJobIds));
+          const identifiers = [
+            application.jobId,
+            application.job_id,
+            job?._id,
+            job?.id,
+            job?.jobId,
+            job?.job_id,
+            typeof job === "string" ? job : null,
+          ];
+
+          identifiers.forEach((id) => {
+            if (id) {
+              appliedJobIds.add(String(id).trim());
+            }
+          });
+        });
+
+        if (!cancelled) {
+          setApplied(appliedJobIds);
+        }
       } catch (error) {
         console.error("Load My Applications Error:", error);
-        notify(error.message || "Unable to load your applications.");
+
+        if (!cancelled) {
+          notify(
+            error.message || "Unable to load your applications."
+          );
+        }
       } finally {
-        setApplicationsLoading(false);
+        if (!cancelled) {
+          setApplicationsLoading(false);
+        }
       }
     };
 
     loadMyApplications();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthenticated, role]);
 
-  /* Profile matching */
+  /* ================= CHECK APPLIED JOB ================= */
+
+  const isJobApplied = (job) => {
+    const identifiers = getJobIdentifiers(job);
+
+    return identifiers.some((id) => applied.has(id));
+  };
+
+  const markJobAsApplied = (job) => {
+    const identifiers = getJobIdentifiers(job);
+
+    setApplied((previous) => {
+      const updated = new Set(previous);
+
+      identifiers.forEach((id) => updated.add(id));
+
+      return updated;
+    });
+  };
+
+  /* ================= PROFILE MATCHING ================= */
+
   const profileReady = hasProfileData(profile);
   const hasRole = Boolean(profile.targetRole?.trim());
 
@@ -305,7 +416,8 @@ export default function BrowseJobs({
 
   const profileKey = JSON.stringify(profile);
 
-  /* AI recommendations */
+  /* ================= AI RECOMMENDATIONS ================= */
+
   const runAi = () => {
     if (!profileReady || scored.length === 0) return;
 
@@ -323,12 +435,15 @@ export default function BrowseJobs({
         job.id,
         m.reason ||
           (m.missing.length
-            ? `Main skills to develop: ${m.missing.slice(0, 3).join(", ")}`
+            ? `Main skills to develop: ${m.missing
+                .slice(0, 3)
+                .join(", ")}`
             : "This role matches your current profile."),
       ])
     );
 
     aiCache.current[profileKey] = reasons;
+
     setAiState({
       status: "done",
       reasons,
@@ -352,16 +467,23 @@ export default function BrowseJobs({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, profileKey, scored.length]);
 
-  /* Filter options */
+  /* ================= FILTER OPTIONS ================= */
+
   const options = useMemo(
     () => ({
-      locations: [...new Set(scored.map(({ job }) => job.location))].sort(),
-      industries: [...new Set(scored.map(({ job }) => job.industry))].sort(),
+      locations: [
+        ...new Set(scored.map(({ job }) => job.location)),
+      ].sort(),
+
+      industries: [
+        ...new Set(scored.map(({ job }) => job.industry)),
+      ].sort(),
     }),
     [scored]
   );
 
-  /* Filter and sort jobs */
+  /* ================= FILTER AND SORT JOBS ================= */
+
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -371,7 +493,8 @@ export default function BrowseJobs({
       (filters.experience === "mid" &&
         j.experienceMin >= 1 &&
         j.experienceMin <= 3) ||
-      (filters.experience === "senior" && j.experienceMin >= 3);
+      (filters.experience === "senior" &&
+        j.experienceMin >= 3);
 
     const out = scored.filter(
       ({ job: j }) =>
@@ -389,16 +512,18 @@ export default function BrowseJobs({
 
     const by = {
       match: (a, b) => b.m.score - a.m.score,
+
       newest: (a, b) =>
         a.job.postedDaysAgo - b.job.postedDaysAgo,
+
       closing: (a, b) =>
         daysLeft(a.job) - daysLeft(b.job),
     }[sort];
 
     out.sort((a, b) => {
       if (mode === "ai") {
-        const aa = applied.has(String(a.job.id));
-        const bb = applied.has(String(b.job.id));
+        const aa = isJobApplied(a.job);
+        const bb = isJobApplied(b.job);
 
         if (aa !== bb) return aa ? 1 : -1;
       }
@@ -409,12 +534,14 @@ export default function BrowseJobs({
     return out;
   }, [scored, query, filters, sort, mode, applied]);
 
-  /* Active filter chips */
+  /* ================= ACTIVE FILTER CHIPS ================= */
+
   const activeChips = [
     filters.location && {
       key: "location",
       label: filters.location,
     },
+
     filters.experience && {
       key: "experience",
       label: {
@@ -423,6 +550,7 @@ export default function BrowseJobs({
         senior: "Senior",
       }[filters.experience],
     },
+
     filters.industry && {
       key: "industry",
       label: filters.industry,
@@ -444,23 +572,36 @@ export default function BrowseJobs({
     setSort(next === "ai" ? "match" : "newest");
   };
 
-  /* Apply job using real backend API */
+  /* ================= APPLY JOB ================= */
+
   const apply = async (job) => {
     const jobId = String(job.id);
 
-    if (applied.has(jobId) || applyingId || applicationsLoading) {
+    if (
+      isJobApplied(job) ||
+      applyingId ||
+      applicationsLoading
+    ) {
       return;
     }
 
     if (!isAuthenticated || role !== "jobseeker") {
-      requestAccess(`/jobs?job=${encodeURIComponent(jobId)}`, "jobseeker");
+      requestAccess(
+        `/jobs?job=${encodeURIComponent(jobId)}`,
+        "jobseeker"
+      );
+
       return;
     }
 
     const token = getAuthToken();
 
     if (!token) {
-      requestAccess(`/jobs?job=${encodeURIComponent(jobId)}`, "jobseeker");
+      requestAccess(
+        `/jobs?job=${encodeURIComponent(jobId)}`,
+        "jobseeker"
+      );
+
       return;
     }
 
@@ -469,30 +610,35 @@ export default function BrowseJobs({
 
       const { res, data } = await submitApplication(jobId, token);
 
-      if (!res.ok) {
-        if (res.status === 409) {
-          setApplied((previous) => new Set(previous).add(jobId));
-        }
+      if (res.status === 409) {
+        markJobAsApplied(job);
+        return;
+      }
 
+      if (!res.ok) {
         throw new Error(
           data.message || "Unable to submit application."
         );
       }
 
-      setApplied((previous) => new Set(previous).add(jobId));
+      markJobAsApplied(job);
 
       notify(
         `Applied to ${job.title} at ${job.company}. Track it in My Applications.`
       );
     } catch (error) {
       console.error("Apply Job Error:", error);
-      notify(error.message || "Something went wrong while applying.");
+
+      notify(
+        error.message || "Something went wrong while applying."
+      );
     } finally {
       setApplyingId(null);
     }
   };
 
-  /* Report job */
+  /* ================= REPORT JOB ================= */
+
   const submitReport = (values) => {
     onReport?.({
       employer_id: reportFor.employer_id,
@@ -516,6 +662,7 @@ export default function BrowseJobs({
       options: REPORT_REASONS,
       full: true,
     },
+
     {
       name: "description",
       label: "What happened?",
@@ -527,12 +674,16 @@ export default function BrowseJobs({
     },
   ];
 
-  const open =
-    list.find(({ job }) => String(job.id) === String(openId)) ||
-    scored.find(({ job }) => String(job.id) === String(openId)) ||
-    null;
+  /* ================= SELECTED JOB ================= */
 
-  const reasonFor = (id, m) => aiState.reasons[id] || m.reason;
+  const open =
+    list.find(
+      ({ job }) => String(job.id) === String(openId)
+    ) ||
+    scored.find(
+      ({ job }) => String(job.id) === String(openId)
+    ) ||
+    null;
 
   const aiMode = mode === "ai";
 
@@ -541,7 +692,7 @@ export default function BrowseJobs({
     list.length > 0 &&
     list.every(({ m }) => m.label === "Weak");
 
-  /* ================= JOB CARD DATA MAPPING ================= */
+  /* ================= JOB CARD BADGES ================= */
 
   const getCardBadges = (job, m) => {
     const badges = [];
@@ -553,7 +704,7 @@ export default function BrowseJobs({
       });
     }
 
-    if (applied.has(String(job.id))) {
+    if (isJobApplied(job)) {
       badges.push({
         label: "Applied",
         tone: "green",
@@ -581,23 +732,38 @@ export default function BrowseJobs({
   };
 
   const CardGrid = embedded ? "div" : "ul";
+
   const cardGridClass = embedded
     ? "grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3"
     : "grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4";
 
   return (
     <>
-      <div className={`mx-auto max-w-7xl space-y-6 pb-12 font-sans ${embedded ? "" : "w-full px-4 sm:px-6 lg:px-8"}`}>
-        {/* Toast */}
-        {toast && (
+      {/* ================= BROWSE JOBS TOAST ================= */}
+
+      {toast &&
+        createPortal(
           <div
             role="status"
-            className="fixed bottom-6 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-floating"
+            aria-live="polite"
+            className="fixed bottom-5 right-5 z-[999999] flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
           >
-            {toast}
-          </div>
+            <CheckCircle2
+              size={15}
+              className="text-brand-200"
+            />
+            <span>{toast}</span>
+          </div>,
+          document.body
         )}
 
+      <div
+        className={`mx-auto max-w-7xl space-y-6 pb-12 font-sans ${
+          embedded
+            ? ""
+            : "w-full px-4 sm:px-6 lg:px-8"
+        }`}
+      >
         {/* ================= HERO ================= */}
 
         <section className="mb-2 space-y-6 pt-4 pb-2">
@@ -620,15 +786,23 @@ export default function BrowseJobs({
             onSortChange={setSort}
             aiMode={aiMode}
             showFilters={showFilters}
-            onToggleFilters={() => setShowFilters((value) => !value)}
+            onToggleFilters={() =>
+              setShowFilters((value) => !value)
+            }
             activeChips={activeChips}
             options={options}
             filters={filters}
             onFilterChange={(key, value) =>
-              setFilters((current) => ({ ...current, [key]: value }))
+              setFilters((current) => ({
+                ...current,
+                [key]: value,
+              }))
             }
             onClearFilter={(key) =>
-              setFilters((current) => ({ ...current, [key]: "" }))
+              setFilters((current) => ({
+                ...current,
+                [key]: "",
+              }))
             }
             onClearAll={clearAll}
           />
@@ -757,7 +931,10 @@ export default function BrowseJobs({
               className="flex min-h-[250px] flex-col items-center justify-center gap-3 rounded-2xl border border-stone-200 bg-white"
               aria-busy="true"
             >
-              <Loader2 size={28} className="animate-spin text-brand-500" />
+              <Loader2
+                size={28}
+                className="animate-spin text-brand-500"
+              />
 
               <p className="text-sm font-medium text-stone-500">
                 Loading jobs...
@@ -771,13 +948,20 @@ export default function BrowseJobs({
               role="alert"
               className="flex min-h-[250px] flex-col items-center justify-center gap-3 rounded-2xl border border-stone-200 bg-white"
             >
-              <AlertTriangle size={28} className="text-rose-600" />
+              <AlertTriangle
+                size={28}
+                className="text-rose-600"
+              />
 
               <p className="text-sm font-bold text-slate-900">
                 We could not load jobs
               </p>
 
-              <button type="button" onClick={load} className={primaryBtn}>
+              <button
+                type="button"
+                onClick={load}
+                className={primaryBtn}
+              >
                 Try again
               </button>
             </div>
@@ -787,7 +971,10 @@ export default function BrowseJobs({
           {loadState === "ready" && list.length === 0 && (
             <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 rounded-2xl border border-stone-200 bg-white px-6 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100">
-                <SearchX size={25} className="text-stone-400" />
+                <SearchX
+                  size={25}
+                  className="text-stone-400"
+                />
               </div>
 
               <h3 className="text-base font-extrabold text-slate-900">
@@ -822,7 +1009,9 @@ export default function BrowseJobs({
                   workMode: job.workMode,
                   logoUrl: job.logoUrl,
                   salary: job.salary,
-                  badges: embedded ? getCardBadges(job, m) : undefined,
+                  badges: embedded
+                    ? getCardBadges(job, m)
+                    : undefined,
                 };
 
                 const card = (
@@ -846,7 +1035,10 @@ export default function BrowseJobs({
                 return embedded ? (
                   card
                 ) : (
-                  <li key={job.id} className="flex w-full min-w-0">
+                  <li
+                    key={job.id}
+                    className="flex w-full min-w-0"
+                  >
                     {card}
                   </li>
                 );
@@ -859,10 +1051,13 @@ export default function BrowseJobs({
             <div className="mt-8 flex justify-center">
               <button
                 type="button"
-                onClick={() => setVisible((previous) => previous + PAGE_SIZE)}
+                onClick={() =>
+                  setVisible((previous) => previous + PAGE_SIZE)
+                }
                 className="inline-flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-white px-5 text-sm font-semibold text-stone-700 shadow-2xs transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 Load more
+
                 <span className="text-stone-400">
                   ({list.length - visible} left)
                 </span>
@@ -872,29 +1067,25 @@ export default function BrowseJobs({
         </section>
       </div>
 
-      {/* ================= JOB DETAILS DRAWER ================= */}
+      {/* ================= REUSED CENTERED JOB DETAILS POPUP ================= */}
 
-      <JobDetailsDrawer
-        job={open?.job}
-        m={open?.m}
-        applied={open ? applied.has(String(open.job.id)) : false}
-        applying={open ? applyingId === String(open.job.id) : false}
-        reason={open ? reasonFor(open.job.id, open.m) : ""}
-        aiWritten={open ? Boolean(aiState.reasons[open.job.id]) : false}
-        profileReady={profileReady}
-        onClose={() => {
-          setOpenId(null);
-        }}
-        onApply={apply}
-        onReport={setReportFor}
-        onNavigate={navigateFeature}
-        primaryButtonClass={primaryBtn}
-        ghostButtonClass={ghostBtn}
-      />
+      {open && (
+        <JobDetailsPopup
+          job={open.job}
+          mode="home"
+          isApplied={isJobApplied(open.job)}
+          isApplying={applyingId === String(open.job.id)}
+          onClose={() => setOpenId(null)}
+          onApply={apply}
+        />
+      )}
 
       {/* ================= REPORT MODAL ================= */}
 
-      <Modal open={Boolean(reportFor)} onClose={() => setReportFor(null)}>
+      <Modal
+        open={Boolean(reportFor)}
+        onClose={() => setReportFor(null)}
+      >
         {reportFor && (
           <FormLayout
             title="Report company"

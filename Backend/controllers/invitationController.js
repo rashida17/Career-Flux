@@ -29,6 +29,17 @@ export const sendInvitation = async (req, res) => {
     if (!candidate) return res.status(404).json({ message: "Candidate not found." });
     if (!job) return res.status(404).json({ message: "Job not found." });
 
+    const existing = await Invitation.exists({
+      employer: req.user._id,
+      candidate: candidate._id,
+      job: job._id,
+    });
+    if (existing) {
+      return res.status(409).json({
+        message: "This candidate has already been invited for this job.",
+      });
+    }
+
     let invitation;
     try {
       invitation = await Invitation.create({
@@ -54,6 +65,7 @@ const safeNote = escapeHtml(note).replace(/\n/g, "<br>");
 try {
   const info = await sendEmail({
     to: candidate.email,
+    replyTo: req.user.email,
     subject: `${companyName} invited you to apply for ${job.title}`,
     text: `Hi ${candidate.full_name},
 

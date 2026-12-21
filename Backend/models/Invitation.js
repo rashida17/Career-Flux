@@ -16,10 +16,10 @@ const schema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Only one pending invite per employer + candidate + job
+// An employer can invite a candidate only once for a given job.
 schema.index(
   { employer: 1, candidate: 1, job: 1 },
-  { unique: true, partialFilterExpression: { status: "pending" } }
+  { unique: true }
 );
 
 export default mongoose.model("Invitation", schema);

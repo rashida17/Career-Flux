@@ -11,29 +11,27 @@ import {
 
 import {
   protect,
-  employerOnly,
   adminOnly,
 } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// Employer routes
+// Employer and Job Seeker: Submit complaint
 router.post(
   "/",
   protect,
-  employerOnly,
   complaintUpload,
   submitComplaint
 );
 
+// Employer and Job Seeker: Get their own complaints
 router.get(
   "/my-complaints",
   protect,
-  employerOnly,
   getEmployerComplaints
 );
 
-// Admin routes
+// Admin: Get all complaints
 router.get(
   "/",
   protect,
@@ -41,6 +39,7 @@ router.get(
   getAllComplaints
 );
 
+// Admin: Update complaint status
 router.patch(
   "/:id/status",
   protect,

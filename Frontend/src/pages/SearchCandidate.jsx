@@ -133,13 +133,22 @@ export default function SearchCandidates({ onViewProfile }) {
 
   /* Errors are thrown so the modal can display them */
   const sendInvitation = async ({ candidate, job, deadline, note }) => {
-    await api("/employer/invitations", {
+    const response = await api("/employer/invitations", {
       method: "POST",
       body: { candidateId: candidate.id, jobId: job, deadline, note },
     });
 
+    const sentJobId = response.invitation?.job?.toString?.() || job;
+    const sentInvitation = { jobId: sentJobId, status: "pending" };
     setCandidates((current) =>
-      current.map((c) => (c.id === candidate.id ? { ...c, status: "pending" } : c)),
+      current.map((c) => c.id === candidate.id
+        ? {
+            ...c,
+            status: "pending",
+            invitations: [...(c.invitations || []).filter((i) => i.jobId !== sentJobId), sentInvitation],
+            invitedJobIds: [...new Set([...(c.invitedJobIds || []), sentJobId])],
+          }
+        : c),
     );
     setInviteTarget(null);
     notify(`Invitation sent to ${candidate.email}. Response deadline: ${deadline}.`);

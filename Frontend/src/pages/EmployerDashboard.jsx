@@ -497,6 +497,8 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
   const handleNavigate = (tab) => {
     if (!tab) return;
 
+    if (activeTab === tab) return;
+
     if (tab === "Post a Job") setEditingJob(null);
 
     const destination = employerRoutes[tab];
@@ -752,7 +754,6 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
     try {
       const saved = await saveEmployerProfile(values);
       setEmployerProfile(saved);
-      setNotice("Your profile details were updated successfully.");
       return saved;
     } catch (err) {
       setNotice(err.message);
@@ -768,7 +769,6 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       setCompanyProfile(saved);
       setCompanyWebsite(saved.website || "");
 
-      setNotice("Your company profile was saved successfully.");
       return saved;
     } catch (err) {
       setNotice(err.message);
@@ -868,16 +868,15 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       }
     >
       {/* ACTION FEEDBACK */}
-      {notice && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
-        >
-          <CheckCircle2 size={15} className="text-brand-200" />
-          <span>{notice}</span>
-        </div>
-      )}
-
+{notice && (
+  <div
+    role="status"
+    className="fixed bottom-5 right-5 z-[99999] flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+  >
+    <CheckCircle2 size={15} className="text-brand-200" />
+    <span>{notice}</span>
+  </div>
+)}
       {(activeTab === "Employer Profile" ||
         activeTab === "Company Profile") &&
         !profilesLoaded && (
@@ -903,7 +902,16 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
           initialValues={companyProfile}
           onSave={handleCompanySave}
           onNext={() => handleNavigate("Verification")}
-          onViewProfile={() => handleNavigate("Company Public Profile")}
+          onViewProfile={() =>
+            navigate(employerRoutes["Company Public Profile"], {
+              state: {
+                from: {
+                  pathname: location.pathname,
+                  label: "Company Profile",
+                },
+              },
+            })
+          }
           completedSections={completedProfileSections}
           onCompletionChange={setCompanyProfileComplete}
         />
@@ -912,17 +920,15 @@ export default function EmployerDashboard({ initialTab = "Dashboard" }) {
       {/* COMPANY PUBLIC PROFILE */}
       {activeTab === "Company Public Profile" && (
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => handleNavigate("My Posted Jobs")}
-            className="text-sm font-semibold text-brand-600 hover:text-brand-700"
-          >
-            Back to My Posted Jobs
-          </button>
-
           {(companyId || companyProfile.id || companyProfile._id) ? (
             <CompanyProfile
               companyId={companyId || companyProfile.id || companyProfile._id}
+              backTo={location.state?.from?.pathname}
+              backLabel={
+                location.state?.from?.label
+                  ? `Back to ${location.state.from.label}`
+                  : "Back"
+              }
             />
           ) : (
             <p className="py-16 text-center text-sm text-slate-500">

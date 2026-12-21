@@ -179,9 +179,18 @@ export const searchCandidates = async (req, res) => {
       candidate: { $in: profiles.map((p) => p._id) },
     })
       .sort({ createdAt: 1 }) // newest last, so it wins in the Map
-      .select("candidate status")
+      .select("candidate status job")
       .lean();
-    const statusMap = new Map(invites.map((i) => [String(i.candidate), i.status]));
+    const invitationMap = new Map();
+    invites.forEach((invite) => {
+      const candidateId = String(invite.candidate);
+      const current = invitationMap.get(candidateId) || [];
+      current.push({
+        jobId: String(invite.job),
+        status: invite.status,
+      });
+      invitationMap.set(candidateId, current);
+    });
 
     // Shape expected by CandidateCard.jsx
     const candidates = profiles.map((p) => ({
@@ -200,7 +209,11 @@ export const searchCandidates = async (req, res) => {
       country: p.country || "Pakistan",
       skills: skillMap.get(String(p.userId)) || [],
       email: p.email,
-      status: statusMap.get(String(p._id)) ?? "none",
+      status: invitationMap.get(String(p._id))?.find((i) => i.status === "pending")?.status
+        ?? invitationMap.get(String(p._id))?.[0]?.status
+        ?? "none",
+      invitations: invitationMap.get(String(p._id)) ?? [],
+      invitedJobIds: (invitationMap.get(String(p._id)) ?? []).map((i) => i.jobId),
     }));
 
     res.json({ candidates, total, page, pages: Math.max(Math.ceil(total / limit), 1) });

@@ -4,7 +4,7 @@ import ApplicantCard from "../components/ApplicantCard";
 import Dropdown from "../components/Dropdown";
 import LiveCount from "../components/LiveCount";
 
-const STATUS_TABS = ["All", "New", "Shortlisted", "Accepted", "Rejected"];
+const STATUS_TABS = ["All", "New", "Shortlisted", "Hired", "Rejected"];
 
 // "02 April, 2026" -> timestamp (0 if the date can't be read)
 const toTime = (value) => {
@@ -30,7 +30,9 @@ console.log("ALL APPLICATIONS DATA:", applicants);
   const counts = useMemo(() => {
     const result = { All: applicants.length };
     STATUS_TABS.slice(1).forEach((s) => {
-      result[s] = applicants.filter((a) => a.status === s).length;
+      result[s] = applicants.filter((a) =>
+  s === "Hired" ? a.status === "Accepted" : a.status === s
+).length;
     });
     return result;
   }, [applicants]);
@@ -47,7 +49,9 @@ console.log("ALL APPLICATIONS DATA:", applicants);
   (a.job || "").toLowerCase().includes(q) ||
   (a.university || "").toLowerCase().includes(q);
 
-        const matchesStatus = status === "All" || a.status === status;
+       const matchesStatus =
+  status === "All" ||
+  (status === "Hired" ? a.status === "Accepted" : a.status === status);
         const matchesJob = job === "All" || a.job === job;
         return matchesQuery && matchesStatus && matchesJob;
       })

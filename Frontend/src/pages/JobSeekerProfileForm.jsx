@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { useState, useEffect } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import {
   User,
@@ -21,6 +20,16 @@ import {
 import ConfigForm from "../components/FormLayout";
 import ProfilePhotoUpload from "../components/jobseeker/profile/ProfilePhotoUpload";
 import {
+  COUNTRIES,
+  COUNTRY_BY_NAME,
+  DEFAULT_COUNTRY,
+  DEFAULT_PHONE_CODE,
+  PhoneCodePicker,
+  validatePhoneForCode,
+  toE164,
+} from "../components/ProfileLocationPhoneFields";
+import { todayISO } from "../utils/date";
+import {
   fetchJobSeekerProfile,
   getJobSeekerProfileToken,
   saveJobSeekerProfile,
@@ -39,15 +48,9 @@ const inputErr =
 
 /* ---------- Constants ---------- */
 
-// Pakistani mobile number (national part only, the +92 comes from the code select)
-const PK_PHONE = /^0?3\d{2}[-\s]?\d{7}$/;
-
 const THIS_YEAR = new Date().getFullYear();
 const MAX_ENTRIES = 5;
 const MIN_DATE = "1950-01-01";
-
-const DEFAULT_COUNTRY = "Pakistan";
-const DEFAULT_PHONE_CODE = "+92";
 
 const MONTHS = [
   "January",
@@ -63,65 +66,6 @@ const MONTHS = [
   "November",
   "December",
 ];
-
-/* ---------- Countries (name, dial code) ---------- */
-
-const ISO = {
-  Afghanistan: "AF", Algeria: "DZ", Argentina: "AR", Australia: "AU",
-  Austria: "AT", Azerbaijan: "AZ", Bahrain: "BH", Bangladesh: "BD",
-  Belgium: "BE", Bhutan: "BT", Brazil: "BR", Canada: "CA", Chile: "CL",
-  China: "CN", Colombia: "CO", Czechia: "CZ", Denmark: "DK", Egypt: "EG",
-  Ethiopia: "ET", Finland: "FI", France: "FR", Germany: "DE", Ghana: "GH",
-  Greece: "GR", "Hong Kong": "HK", Hungary: "HU", India: "IN",
-  Indonesia: "ID", Iran: "IR", Iraq: "IQ", Ireland: "IE", Israel: "IL",
-  Italy: "IT", Japan: "JP", Jordan: "JO", Kazakhstan: "KZ", Kenya: "KE",
-  Kuwait: "KW", Lebanon: "LB", Malaysia: "MY", Maldives: "MV",
-  Mexico: "MX", Morocco: "MA", Nepal: "NP", Netherlands: "NL",
-  "New Zealand": "NZ", Nigeria: "NG", Norway: "NO", Oman: "OM",
-  Pakistan: "PK", Peru: "PE", Philippines: "PH", Poland: "PL",
-  Portugal: "PT", Qatar: "QA", Romania: "RO", Russia: "RU",
-  "Saudi Arabia": "SA", Singapore: "SG", "South Africa": "ZA",
-  "South Korea": "KR", Spain: "ES", "Sri Lanka": "LK", Sweden: "SE",
-  Switzerland: "CH", Taiwan: "TW", Thailand: "TH", Tunisia: "TN",
-  Turkey: "TR", Ukraine: "UA", "United Arab Emirates": "AE",
-  "United Kingdom": "GB", "United States": "US", Uzbekistan: "UZ",
-  Vietnam: "VN",
-};
-
-const COUNTRIES = [
-  ["Afghanistan", "93"], ["Algeria", "213"], ["Argentina", "54"],
-  ["Australia", "61"], ["Austria", "43"], ["Azerbaijan", "994"],
-  ["Bahrain", "973"], ["Bangladesh", "880"], ["Belgium", "32"],
-  ["Bhutan", "975"], ["Brazil", "55"], ["Canada", "1"],
-  ["Chile", "56"], ["China", "86"], ["Colombia", "57"],
-  ["Czechia", "420"], ["Denmark", "45"], ["Egypt", "20"],
-  ["Ethiopia", "251"], ["Finland", "358"], ["France", "33"],
-  ["Germany", "49"], ["Ghana", "233"], ["Greece", "30"],
-  ["Hong Kong", "852"], ["Hungary", "36"], ["India", "91"],
-  ["Indonesia", "62"], ["Iran", "98"], ["Iraq", "964"],
-  ["Ireland", "353"], ["Israel", "972"], ["Italy", "39"],
-  ["Japan", "81"], ["Jordan", "962"], ["Kazakhstan", "7"],
-  ["Kenya", "254"], ["Kuwait", "965"], ["Lebanon", "961"],
-  ["Malaysia", "60"], ["Maldives", "960"], ["Mexico", "52"],
-  ["Morocco", "212"], ["Nepal", "977"], ["Netherlands", "31"],
-  ["New Zealand", "64"], ["Nigeria", "234"], ["Norway", "47"],
-  ["Oman", "968"], ["Pakistan", "92"], ["Peru", "51"],
-  ["Philippines", "63"], ["Poland", "48"], ["Portugal", "351"],
-  ["Qatar", "974"], ["Romania", "40"], ["Russia", "7"],
-  ["Saudi Arabia", "966"], ["Singapore", "65"], ["South Africa", "27"],
-  ["South Korea", "82"], ["Spain", "34"], ["Sri Lanka", "94"],
-  ["Sweden", "46"], ["Switzerland", "41"], ["Taiwan", "886"],
-  ["Thailand", "66"], ["Tunisia", "216"], ["Turkey", "90"],
-  ["Ukraine", "380"], ["United Arab Emirates", "971"],
-  ["United Kingdom", "44"], ["United States", "1"],
-  ["Uzbekistan", "998"], ["Vietnam", "84"],
-].map(([name, dial]) => ({
-  name,
-  dial: `+${dial}`,
-  iso: ISO[name],
-}));
-
-const COUNTRY_BY_NAME = Object.fromEntries(COUNTRIES.map((c) => [c.name, c]));
 
 // Suggestions for the city box. Any other city can still be typed freely.
 // For a complete worldwide list, swap this for the "country-state-city" package.
@@ -150,11 +94,6 @@ const parseISO = (s) => {
   const [y, m, d] = String(s).split("-").map(Number);
   if (!y || !m || !d) return null;
   return { y, m: m - 1, d };
-};
-
-const todayISO = () => {
-  const t = new Date();
-  return toISO(t.getFullYear(), t.getMonth(), t.getDate());
 };
 
 const addYearsISO = (years) => {
@@ -266,19 +205,6 @@ const withYears = (e) => ({
 
 /* ---------- Validation ---------- */
 
-function validatePhone(code, value) {
-  const v = (value || "").trim();
-  if (!v) return "";
-
-  if (code === "+92") {
-    return PK_PHONE.test(v) ? "" : "Enter a valid number, e.g. 300-1234567.";
-  }
-
-  return /^\d{6,14}$/.test(v.replace(/[\s-]/g, ""))
-    ? ""
-    : "Enter a valid phone number.";
-}
-
 function validateEntry(e, req, maxEnd) {
   const err = {};
 
@@ -343,7 +269,10 @@ function validateEntries(values) {
       );
 
   const contact = {};
-  const phoneError = validatePhone(values.phone_code, values.phone_number);
+  const phoneError = validatePhoneForCode(
+    values.phone_code || DEFAULT_PHONE_CODE,
+    values.phone_number,
+  );
   if (phoneError) contact.phone_number = phoneError;
   if (!String(values.country || "").trim()) {
     contact.country = "Select your country.";
@@ -497,177 +426,28 @@ function DatePicker({ value, onChange, placeholder, error, disabled }) {
   );
 }
 
-/* ---------- Country flag + phone code picker ---------- */
-
-function Flag({ iso, className = "" }) {
-  if (!iso) return null;
-
-  return (
-    <img
-      src={`https://flagcdn.com/w40/${iso.toLowerCase()}.png`}
-      srcSet={`https://flagcdn.com/w80/${iso.toLowerCase()}.png 2x`}
-      width={22}
-      height={16}
-      alt={iso}
-      loading="lazy"
-      className={`h-4 w-[22px] shrink-0 rounded-[3px] border border-stone-200 object-cover ${className}`}
-    />
-  );
-}
-
-function PhoneCodePicker({ value, country, onChange, error }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [pos, setPos] = useState({ top: 0, left: 0 });
-  const btnRef = useRef(null);
-  const popRef = useRef(null);
-
-  // Prefer the chosen country's flag when it uses this code (e.g. Canada vs US for +1)
-  const selected =
-    COUNTRY_BY_NAME[country]?.dial === value
-      ? COUNTRY_BY_NAME[country]
-      : COUNTRIES.find((c) => c.dial === value);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    const onDown = (e) => {
-      const inside =
-        (btnRef.current && btnRef.current.contains(e.target)) ||
-        (popRef.current && popRef.current.contains(e.target));
-      if (!inside) setOpen(false);
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    const onMove = (e) => {
-      if (popRef.current && popRef.current.contains(e.target)) return;
-      setOpen(false);
-    };
-
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", onMove, true);
-    window.addEventListener("resize", onMove);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", onMove, true);
-      window.removeEventListener("resize", onMove);
-    };
-  }, [open]);
-
-  const toggle = () => {
-    if (!open) {
-      const rect = btnRef.current.getBoundingClientRect();
-      const width = 288;
-      const height = 300;
-      const left = Math.max(
-        12,
-        Math.min(rect.left, window.innerWidth - width - 12)
-      );
-      const below = window.innerHeight - rect.bottom;
-      const top =
-        below < height && rect.top > below
-          ? Math.max(12, rect.top - height - 8)
-          : rect.bottom + 8;
-      setPos({ top, left });
-      setQuery("");
-    }
-    setOpen((o) => !o);
-  };
-
-  const q = query.trim().toLowerCase();
-  const list = q
-    ? COUNTRIES.filter(
-        (c) => c.name.toLowerCase().includes(q) || c.dial.includes(q)
-      )
-    : COUNTRIES;
-
-  return (
-    <div className="w-32 shrink-0 sm:w-36">
-      <button
-        type="button"
-        ref={btnRef}
-        onClick={toggle}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Country phone code"
-        className={`${inputBase} flex items-center gap-2 !px-3 ${
-          error ? inputErr : inputOk
-        }`}
-      >
-        <Flag iso={selected?.iso} />
-        <span className="flex-1 text-left">{value}</span>
-        <ChevronDown size={16} className="shrink-0 text-slate-400" />
-      </button>
-
-      {open &&
-        createPortal(
-          <div
-            ref={popRef}
-            style={{ position: "fixed", top: pos.top, left: pos.left }}
-            className="z-[100] w-72 rounded-2xl border border-stone-200 bg-white p-2 shadow-xl"
-          >
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search country or code"
-              className="mb-2 w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm font-medium text-slate-800 outline-none placeholder:text-stone-400 focus:border-brand-400 focus:bg-white"
-            />
-
-            <ul role="listbox" className="max-h-60 overflow-y-auto">
-              {list.map((c) => (
-                <li key={c.name}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={c.dial === value}
-                    onClick={() => {
-                      onChange(c.dial);
-                      setOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm font-medium transition hover:bg-brand-50 ${
-                      c.dial === value
-                        ? "bg-brand-50 text-brand-700"
-                        : "text-slate-700"
-                    }`}
-                  >
-                    <Flag iso={c.iso} />
-                    <span className="flex-1 truncate">{c.name}</span>
-                    <span className="tabular-nums text-slate-500">
-                      {c.dial}
-                    </span>
-                  </button>
-                </li>
-              ))}
-
-              {list.length === 0 && (
-                <li className="px-2.5 py-3 text-sm text-slate-500">
-                  No country found.
-                </li>
-              )}
-            </ul>
-          </div>,
-          document.body
-        )}
-    </div>
-  );
-}
-
 /* ---------- Contact, location and about section ---------- */
 
 function ContactSection({ values, setValue, errors = {} }) {
   const country = values.country || "";
   const cities = CITIES[country] || [];
+  const [phoneState, setPhoneState] = useState("saved");
+  const phoneError =
+    phoneState === "typing"
+      ? ""
+      : phoneState === "blurred"
+        ? validatePhoneForCode(values.phone_code || DEFAULT_PHONE_CODE, values.phone_number)
+        : errors.phone_number;
 
   const onCountryChange = (name) => {
     setValue("country", name);
     setValue("city", ""); // city belongs to the country, so reset it
 
     const c = COUNTRY_BY_NAME[name];
-    if (c) setValue("phone_code", c.dial); // phone code follows the country
+    if (c) {
+      setValue("phone_code", c.dial); // phone code follows the country
+      setPhoneState(values.phone_number ? "blurred" : "typing");
+    }
   };
 
   return (
@@ -714,13 +494,16 @@ function ContactSection({ values, setValue, errors = {} }) {
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <Field label="Phone Number" optional plain error={errors.phone_number}>
+      <Field label="Phone Number" optional plain error={phoneError}>
         <div className="flex gap-2">
           <PhoneCodePicker
             value={values.phone_code || DEFAULT_PHONE_CODE}
             country={values.country}
-            onChange={(v) => setValue("phone_code", v)}
-            error={errors.phone_number}
+            onChange={(v) => {
+              setPhoneState(values.phone_number ? "blurred" : "typing");
+              setValue("phone_code", v);
+            }}
+            error={phoneError}
           />
 
           <div className="relative min-w-0 flex-1">
@@ -731,7 +514,11 @@ function ContactSection({ values, setValue, errors = {} }) {
             <input
               type="tel"
               value={values.phone_number || ""}
-              onChange={(e) => setValue("phone_number", e.target.value)}
+              onChange={(e) => {
+                setPhoneState("typing");
+                setValue("phone_number", e.target.value);
+              }}
+              onBlur={() => setPhoneState("blurred")}
               placeholder={
                 (values.phone_code || DEFAULT_PHONE_CODE) === "+92"
                   ? "300-1234567"
@@ -739,7 +526,7 @@ function ContactSection({ values, setValue, errors = {} }) {
               }
               autoComplete="tel-national"
               className={`${inputBase} pl-11 ${
-                errors.phone_number ? inputErr : inputOk
+                phoneError ? inputErr : inputOk
               }`}
             />
           </div>
@@ -1121,6 +908,7 @@ export default function JobSeekerProfileForm({ onNavigate: propOnNavigate }) {
 
       const payload = {
         ...values,
+        phone_e164: toE164(values.phone_code, values.phone_number),
         // "location" is kept in sync with city for anything still reading it
         location: values.city || "",
         education: (values.education || []).map(withYears),

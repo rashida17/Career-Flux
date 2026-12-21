@@ -25,15 +25,17 @@ export default function CandidateInvitationModal({ candidate, onClose, onSend })
     api("/employer/jobs/open")
       .then((data) => {
         if (!active) return;
-        setJobs(data);
-        if (data.length) setJob(data[0]._id);
+        const invited = new Set(candidate.invitedJobIds || []);
+        const available = data.filter((openJob) => !invited.has(String(openJob._id)));
+        setJobs(available);
+        setJob(available[0]?._id || "");
       })
       .catch((e) => active && setError(e.message))
       .finally(() => active && setJobsLoading(false));
     return () => {
       active = false;
     };
-  }, []);
+  }, [candidate]);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -120,7 +122,7 @@ export default function CandidateInvitationModal({ candidate, onClose, onSend })
               className={fieldClass}
             >
               {jobsLoading && <option>Loading jobs...</option>}
-              {!jobsLoading && jobs.length === 0 && <option>No open jobs. Post a job first.</option>}
+              {!jobsLoading && jobs.length === 0 && <option>No uninvited open jobs available.</option>}
               {jobs.map((j) => (
                 <option key={j._id} value={j._id}>
                   {j.title}

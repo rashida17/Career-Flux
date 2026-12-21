@@ -65,7 +65,7 @@ const formatDate = (date) => {
   });
 };
 
-// Reusable popup used by Employer and Home pages
+// Reusable popup used by Employer, Home and Browse Jobs pages
 export function JobDetailsPopup({
   job,
   mode = "employer",
@@ -74,6 +74,8 @@ export function JobDetailsPopup({
   onCloseJob,
   onApply,
   isClosing = false,
+  isApplying = false,
+  isApplied = false,
   actionError = "",
 }) {
   if (!job) return null;
@@ -138,6 +140,15 @@ export function JobDetailsPopup({
         {/* Job Summary */}
         <div className="space-y-3 text-xs">
           <div className={detailBox}>
+            {/* Job ID */}
+            <div className="flex justify-between gap-3">
+              <span className={detailLabel}>Job ID:</span>
+              <span className={`${detailValue} text-right`}>
+                {job.jobId || "Not assigned"}
+              </span>
+            </div>
+
+            {/* Job Title */}
             <div className="flex justify-between gap-3">
               <span className={detailLabel}>Job Title:</span>
               <span className={`${detailValue} text-right`}>
@@ -145,6 +156,7 @@ export function JobDetailsPopup({
               </span>
             </div>
 
+            {/* Job Status */}
             <div className="flex justify-between gap-3">
               <span className={detailLabel}>Job Status:</span>
               <span
@@ -313,6 +325,7 @@ export function JobDetailsPopup({
                   ) : (
                     <XCircle size={13} />
                   )}
+
                   {isClosing ? "Closing..." : "Close Job"}
                 </button>
               )}
@@ -321,9 +334,14 @@ export function JobDetailsPopup({
             <button
               type="button"
               onClick={() => onApply?.(job)}
-              className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600"
+              disabled={isApplying || isApplied}
+              className="rounded-xl bg-brand-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Apply Now
+              {isApplying
+                ? "Applying..."
+                : isApplied
+                  ? "Already Applied"
+                  : "Apply Now"}
             </button>
           )}
 
@@ -384,7 +402,6 @@ export default function MyPostedJobs({ onDelete, onClose, onEdit }) {
           );
         }
 
-        // Debugging: Check how many jobs backend returns
         console.log("MY JOBS API RESPONSE:", data);
         console.log("TOTAL JOBS RECEIVED:", data.jobs?.length);
         console.log(

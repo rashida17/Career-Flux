@@ -115,11 +115,11 @@ export default function CompanyProfileHero({ company, onViewJobs }) {
         </div>
       </div>
 
-      <div className="px-6 md:px-10 pt-16 md:pt-7 pb-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 text-center md:text-left">
+      <div className="px-4 sm:px-6 md:px-10 pt-16 md:pt-7 pb-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 text-center md:text-left">
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-nowrap items-center justify-center gap-2 md:justify-start">
+          <div className="flex flex-wrap items-center justify-center gap-2 md:flex-nowrap md:justify-start">
             {company.name && (
-              <h1 className="min-w-0 truncate text-xl font-black uppercase tracking-wider">
+              <h1 className="min-w-0 max-w-full break-words text-xl font-black uppercase tracking-wider sm:truncate">
                 {company.name}
               </h1>
             )}
@@ -132,7 +132,7 @@ export default function CompanyProfileHero({ company, onViewJobs }) {
               </span>
             )}
           </div>
-          <div className="flex flex-nowrap items-center justify-center gap-2 overflow-x-auto pt-1 text-xs font-medium text-slate-600 md:justify-start">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs font-medium text-slate-600 md:justify-start">
             {company.location && (
               <Pill icon={FaLocationDot}>{company.location}</Pill>
             )}

@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useCallback,
@@ -8,6 +9,8 @@ import {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import { CheckCircle2 } from "lucide-react";
+import { createPortal } from "react-dom";
 import { clearAuthSession } from "../components/Logout";
 
 const AuthContext = createContext(null);
@@ -148,6 +151,7 @@ export function AuthProvider({ children }) {
     const initialRefresh = setTimeout(() => refreshSession(), 0);
 
     const handleAuthChange = () => refreshSession();
+
     window.addEventListener("careerFluxAuthChange", handleAuthChange);
     window.addEventListener("storage", handleAuthChange);
 
@@ -163,12 +167,16 @@ export function AuthProvider({ children }) {
   const showNotice = useCallback((message) => {
     setNotice(message);
     clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(""), 3000);
+
+    noticeTimer.current = setTimeout(() => {
+      setNotice("");
+    }, 3000);
   }, []);
 
   const requestAccess = useCallback(
     (destination, requiredRole, destinationState) => {
       const currentSession = session || readStoredSession();
+
       const destinationPath =
         typeof destination === "string"
           ? destination
@@ -203,23 +211,30 @@ export function AuthProvider({ children }) {
 
       if (currentSession && status === "authenticated") {
         showNotice(
-          `This action is available to ${requiredRole === "employer" ? "Job Providers" : "Job Seekers"} only.`
+          `This action is available to ${
+            requiredRole === "employer" ? "Job Providers" : "Job Seekers"
+          } only.`
         );
         return false;
       }
 
       const signupType = ROLE_SIGNUP_TYPES[requiredRole] || "jobseeker";
-      navigate(requiredRole === "admin" ? "/login" : `/signup?type=${signupType}`, {
-        state: {
-          from: destinationPath,
-          fromState: destinationState,
-          requiredRole,
-          accessMessage:
-            requiredRole === "admin"
-              ? "Sign in with an administrator account to continue."
-              : undefined,
-        },
-      });
+
+      navigate(
+        requiredRole === "admin" ? "/login" : `/signup?type=${signupType}`,
+        {
+          state: {
+            from: destinationPath,
+            fromState: destinationState,
+            requiredRole,
+            accessMessage:
+              requiredRole === "admin"
+                ? "Sign in with an administrator account to continue."
+                : undefined,
+          },
+        }
+      );
+
       return false;
     },
     [navigate, session, showNotice, status]
@@ -256,14 +271,19 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
-      {notice && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-[70] rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
-        >
-          {notice}
-        </div>
-      )}
+
+      {notice &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-5 right-5 z-[999999] flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+          >
+            <CheckCircle2 size={15} className="text-brand-200" />
+            <span>{notice}</span>
+          </div>,
+          document.body
+        )}
     </AuthContext.Provider>
   );
 }
@@ -271,8 +291,10 @@ export function AuthProvider({ children }) {
 // eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const value = useContext(AuthContext);
+
   if (!value) {
     throw new Error("useAuth must be used within AuthProvider.");
   }
+
   return value;
 }

@@ -463,6 +463,7 @@ export async function updateApplicationStatus(req, res) {
   }
 }
 
+
 // ==========================================
 // GET APPLICATIONS FOR LOGGED-IN JOB SEEKER
 // ==========================================
@@ -482,6 +483,7 @@ export async function getMyApplications(req, res) {
       .populate(
         "job",
         [
+          "jobId", // Original Career-Flux Job ID
           "title",
           "jobType",
           "workMode",
@@ -505,11 +507,9 @@ export async function getMyApplications(req, res) {
           .map((application) => {
             const employer = application.employer;
 
-            if (employer?._id) {
-              return employer._id.toString();
-            }
-
-            return null;
+            return employer?._id
+              ? employer._id.toString()
+              : null;
           })
           .filter(Boolean)
       ),
@@ -545,8 +545,12 @@ export async function getMyApplications(req, res) {
 
       const jobDetails = job
         ? {
-            job_id: job._id.toString(),
+            // MongoDB ID: use this when submitting a complaint
             _id: job._id.toString(),
+
+            // Original readable Career-Flux Job ID
+            jobId: job.jobId || "",
+            job_id: job.jobId || "",
 
             job_title: job.title || "",
             title: job.title || "",
@@ -615,7 +619,8 @@ export async function getMyApplications(req, res) {
         applicantExperience:
           application.experience || "Not specified",
 
-        jobId: job?._id?.toString() || "",
+        // Readable Job ID, NOT MongoDB _id
+        jobId: job?.jobId || "",
 
         jobTitle:
           job?.title || "Job no longer available",

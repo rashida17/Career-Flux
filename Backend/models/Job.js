@@ -1,8 +1,16 @@
 
 import mongoose from "mongoose";
+import Counter from "./Counter.js";
 
 const jobSchema = new mongoose.Schema(
   {
+    jobId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      immutable: true,
+    },
+
     employer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -112,6 +120,25 @@ const jobSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Automatically generate a unique Job ID
+jobSchema.pre("save", async function () {
+  if (!this.isNew || this.jobId) return;
+
+  const year = new Date().getFullYear();
+
+  const counter = await Counter.findOneAndUpdate(
+    { _id: `job-${year}` },
+    { $inc: { seq: 1 } },
+    {
+      new: true,
+      upsert: true,
+      setDefaultsOnInsert: true,
+    }
+  );
+
+  this.jobId = `JOB-${year}-${String(counter.seq).padStart(4, "0")}`;
+});
 
 const Job = mongoose.model("Job", jobSchema);
 

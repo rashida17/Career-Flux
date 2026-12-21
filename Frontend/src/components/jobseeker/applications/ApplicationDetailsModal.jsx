@@ -1,3 +1,4 @@
+
 import { useEffect, useRef } from "react";
 import {
   ArrowRight,
@@ -79,22 +80,27 @@ const STATUS_BADGE = {
     icon: FileCheck,
     cls: "bg-brand-50 text-brand-600 ring-brand-200",
   },
+
   "Under Review": {
     icon: Clock,
     cls: "bg-brand-100 text-brand-800 ring-brand-300",
   },
+
   Shortlisted: {
     icon: Star,
     cls: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   },
+
   Accepted: {
     icon: CheckCircle2,
     cls: "bg-emerald-600 text-white ring-emerald-600",
   },
+
   Rejected: {
     icon: XCircle,
     cls: "bg-brand-200 text-brand-900 ring-brand-300",
   },
+
   Withdrawn: {
     icon: X,
     cls: "bg-stone-100 text-stone-600 ring-stone-200",
@@ -105,12 +111,15 @@ export const ApplicationStatusBadge = ({ status }) => {
   const config = STATUS_BADGE[status] || STATUS_BADGE.Applied;
   const Icon = config.icon;
 
+  const displayStatus =
+    status === "Accepted" ? "Hired" : status;
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${config.cls}`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
-      {status}
+      {displayStatus}
     </span>
   );
 };
@@ -121,26 +130,31 @@ const STEP_TONE = {
     cls: "bg-brand-50 text-brand-600 border-brand-300",
     text: "text-brand-600",
   },
+
   "Under Review": {
     icon: Clock,
     cls: "bg-brand-100 text-brand-800 border-brand-300",
     text: "text-brand-800",
   },
+
   Shortlisted: {
     icon: Star,
     cls: "bg-emerald-50 text-emerald-700 border-emerald-300",
     text: "text-emerald-700",
   },
+
   Accepted: {
     icon: CheckCircle2,
     cls: "bg-emerald-600 text-white border-emerald-600",
     text: "text-emerald-700",
   },
+
   Rejected: {
     icon: XCircle,
     cls: "bg-brand-200 text-brand-900 border-brand-400",
     text: "text-brand-800",
   },
+
   Withdrawn: {
     icon: X,
     cls: "bg-stone-100 text-stone-600 border-stone-300",
@@ -150,43 +164,150 @@ const STEP_TONE = {
 
 function ProgressStepper({ app }) {
   const status = app.status;
-  const terminal = status === "Rejected" || status === "Withdrawn";
 
-  let steps;
+  const terminal =
+    status === "Rejected" || status === "Withdrawn";
 
+  // Applied is completed after a successful application.
+  const appliedDone = [
+    "Applied",
+    "Under Review",
+    "Shortlisted",
+    "Accepted",
+  ].includes(status);
+
+  // Shortlisted is completed ONLY when employer shortlists.
+  const shortlistedDone = [
+    "Shortlisted",
+    "Accepted",
+  ].includes(status);
+
+  // Hired is completed ONLY when backend status is Accepted.
+  const hiredDone = status === "Accepted";
+
+  // Rejected / Withdrawn progress
   if (terminal) {
-    steps = [
-      { key: "Applied", label: "Applied", date: app.applied_date },
+    const steps = [
+      {
+        key: "Applied",
+        label: "Applied",
+        done: true,
+        message: app.applied_date
+          ? formatDate(app.applied_date)
+          : "Completed",
+      },
       {
         key: status,
-        label: status === "Rejected" ? "Not selected" : "Withdrawn",
-        date: app.updated_at,
+        label:
+          status === "Rejected"
+            ? "Not selected"
+            : "Withdrawn",
+        done: false,
+        message: app.updated_at
+          ? formatDate(app.updated_at)
+          : "Application closed",
       },
     ];
-  } else {
-    const base = ["Applied", "Under Review", "Shortlisted"];
 
-    if (status === "Accepted") base.push("Accepted");
+    return (
+      <ol className="flex w-full items-start">
+        {steps.map((step, index) => {
+          const tone =
+            STEP_TONE[step.key] || STEP_TONE.Applied;
+          const Icon = tone.icon;
+          const isLast = index === steps.length - 1;
 
-    steps = base.map((label) => ({
-      key: label,
-      label,
-      date: label === "Applied" ? app.applied_date : null,
-    }));
+          return (
+            <li
+              key={step.key}
+              className="relative flex flex-1 flex-col items-center px-1 text-center"
+            >
+              {!isLast && (
+                <span className="absolute left-[calc(50%+24px)] top-4 h-0.5 w-[calc(100%-48px)] -translate-y-1/2 rounded-full bg-brand-500" />
+              )}
+
+              <span
+                className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${
+                  step.done
+                    ? "border-brand-500 bg-brand-500 text-white"
+                    : tone.cls
+                }`}
+              >
+                {step.done ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Icon className="h-4 w-4" />
+                )}
+              </span>
+
+              <p className="mt-2.5 text-xs font-semibold text-stone-900 sm:text-sm">
+                {step.label}
+              </p>
+
+              <p
+                className={`mt-0.5 text-[11px] ${
+                  step.done
+                    ? "font-medium text-brand-600"
+                    : tone.text
+                }`}
+              >
+                {step.message}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+    );
   }
 
-  const currentIndex = terminal
-    ? 1
-    : Math.max(0, steps.findIndex((step) => step.key === status));
+  // Normal progress: Applied -> Shortlisted -> Hired
+  const steps = [
+    {
+      key: "Applied",
+      label: "Applied",
+      done: appliedDone,
+      message:
+        status === "Applied"
+          ? "Application Submitted"
+          : status === "Under Review"
+            ? "Application Under Review"
+            : app.applied_date
+              ? formatDate(app.applied_date)
+              : "Completed",
+    },
+    {
+      key: "Shortlisted",
+      label: "Shortlisted",
+      done: shortlistedDone,
+      message: shortlistedDone
+        ? "Selected for Next Stage"
+        : "Awaiting Shortlisting",
+    },
+    {
+      key: "Accepted",
+      label: "Hired",
+      done: hiredDone,
+      message: hiredDone
+        ? "Congratulations! You've Been Hired"
+        : "Pending",
+    },
+  ];
 
   return (
     <ol className="flex w-full items-start">
       {steps.map((step, index) => {
-        const isDone = index < currentIndex;
-        const isCurrent = index === currentIndex;
-        const tone = STEP_TONE[step.key] || STEP_TONE.Applied;
-        const Icon = tone.icon;
+        const tone =
+          STEP_TONE[step.key] || STEP_TONE.Applied;
+
         const isLast = index === steps.length - 1;
+
+        // Line fills when the step on its left is completed.
+        const lineDone =
+          index === 0
+            ? appliedDone
+            : index === 1
+              ? shortlistedDone
+              : false;
 
         return (
           <li
@@ -195,25 +316,23 @@ function ProgressStepper({ app }) {
           >
             {!isLast && (
               <span
-                className={`absolute left-[calc(50%+24px)] top-4 h-0.5 w-[calc(100%-48px)] -translate-y-1/2 rounded-full ${
-                  index < currentIndex ? "bg-brand-500" : "bg-stone-200"
+                className={`absolute left-[calc(50%+24px)] top-4 h-0.5 w-[calc(100%-48px)] -translate-y-1/2 rounded-full transition-colors duration-300 ${
+                  lineDone
+                    ? "bg-brand-500"
+                    : "bg-stone-200"
                 }`}
               />
             )}
 
             <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full border-2 ${
-                isDone
+              className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-colors duration-300 ${
+                step.done
                   ? "border-brand-500 bg-brand-500 text-white"
-                  : isCurrent
-                    ? tone.cls
-                    : "border-stone-200 bg-white text-stone-300"
+                  : "border-stone-200 bg-white text-stone-300"
               }`}
             >
-              {isDone ? (
+              {step.done ? (
                 <Check className="h-4 w-4" />
-              ) : isCurrent ? (
-                <Icon className="h-4 w-4" />
               ) : (
                 <span className="h-1.5 w-1.5 rounded-full bg-stone-300" />
               )}
@@ -221,11 +340,9 @@ function ProgressStepper({ app }) {
 
             <p
               className={`mt-2.5 text-xs sm:text-sm ${
-                isCurrent
-                  ? "font-semibold text-stone-900"
-                  : isDone
-                    ? "font-medium text-stone-700"
-                    : "font-medium text-stone-400"
+                step.done
+                  ? "font-semibold text-stone-700"
+                  : "font-medium text-stone-400"
               }`}
             >
               {step.label}
@@ -233,16 +350,12 @@ function ProgressStepper({ app }) {
 
             <p
               className={`mt-0.5 text-[11px] ${
-                isCurrent ? `font-medium ${tone.text}` : "text-stone-400"
+                step.done
+                  ? "font-medium text-brand-600"
+                  : "text-stone-400"
               }`}
             >
-              {isCurrent && index > 0 && !terminal
-                ? "Current status"
-                : step.date
-                  ? formatDate(step.date)
-                  : isCurrent
-                    ? "Current status"
-                    : "Pending"}
+              {step.message}
             </p>
           </li>
         );
@@ -262,10 +375,14 @@ function InfoTile({ icon: Icon, label, value, hint }) {
         <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
           {label}
         </p>
+
         <p className="text-sm font-semibold text-stone-900 break-words">
           {value || "Not specified"}
         </p>
-        {hint && <p className="text-[11px] text-stone-400">{hint}</p>}
+
+        {hint && (
+          <p className="text-[11px] text-stone-400">{hint}</p>
+        )}
       </div>
     </div>
   );
@@ -306,20 +423,28 @@ export default function ApplicationDetailsModal({
 
   const job = app.job || {};
   const company = app.company || {};
+
   const requiredSkills = Array.isArray(job.required_skills)
     ? job.required_skills
     : [];
 
   const hasSkill = (skill) =>
     userSkills.some(
-      (userSkill) => userSkill.toLowerCase() === String(skill).toLowerCase()
+      (userSkill) =>
+        userSkill.toLowerCase() === String(skill).toLowerCase()
     );
 
-  const missingSkills = requiredSkills.filter((skill) => !hasSkill(skill));
-  const matchedCount = requiredSkills.length - missingSkills.length;
+  const missingSkills = requiredSkills.filter(
+    (skill) => !hasSkill(skill)
+  );
+
+  const matchedCount =
+    requiredSkills.length - missingSkills.length;
 
   const matchPercent = requiredSkills.length
-    ? Math.round((matchedCount / requiredSkills.length) * 100)
+    ? Math.round(
+        (matchedCount / requiredSkills.length) * 100
+      )
     : 0;
 
   const wasUpdated =
@@ -408,6 +533,7 @@ export default function ApplicationDetailsModal({
                     Interview invitation ·{" "}
                     {formatDateTime(app.interview.interview_date)}
                   </p>
+
                   <p className="text-xs text-brand-900/80">
                     {app.interview.message_details}
                   </p>
@@ -501,6 +627,7 @@ export default function ApplicationDetailsModal({
                   <p className="text-3xl font-black text-stone-900">
                     {matchPercent}%
                   </p>
+
                   <p className="mt-1.5 text-xs text-stone-500">
                     {matchedCount} of {requiredSkills.length} skills matched
                   </p>
