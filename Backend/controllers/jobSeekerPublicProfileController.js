@@ -21,12 +21,19 @@ export const getJobSeekerPublicProfile = async (req, res) => {
       JobSeekerProfile.findOne({ userId: targetId }).lean(),
       JobSeekerSkill.find({ userId: targetId }).sort({ createdAt: 1 }).lean(),
     ]);
+    const phoneCode = profileDoc?.phone_code || "+92";
+    let phoneNumber = profileDoc?.phone_number || "";
+    if (phoneCode === "+92" && phoneNumber.startsWith("+92")) {
+      phoneNumber = phoneNumber.replace(/^\+92/, "");
+    }
 
     const profile = {
       userId: targetId,
       full_name: profileDoc?.full_name || user.name || "",
       email: user.email,
       photo: profileDoc?.photo || "",
+      phone_code: phoneCode,
+      phone_number: phoneNumber,
       location: profileDoc?.city || profileDoc?.location || "",
       city: profileDoc?.city || profileDoc?.location || "",
       country: profileDoc?.country || "Pakistan",
