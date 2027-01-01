@@ -1,13 +1,14 @@
-import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
 
-import DashboardLayout from '../components/DashboardLayout';
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
-import PlatformChart from '../components/admin/PlatformChart';
-import UserDistributionChart from '../components/admin/UserDistributionChart';
-import RecentComplaints from '../components/admin/RecentComplaints';
-import CompanyVerification from '../components/admin/CompanyVerification';
-import ManageAccounts from '../components/admin/ManageAccounts';
+import DashboardLayout from "../components/DashboardLayout";
+
+import PlatformChart from "../components/admin/PlatformChart";
+import UserDistributionChart from "../components/admin/UserDistributionChart";
+import RecentComplaints from "../components/admin/RecentComplaints";
+import CompanyVerification from "../components/admin/CompanyVerification";
+import ManageAccounts from "../components/admin/ManageAccounts";
 
 import {
   Users,
@@ -21,49 +22,153 @@ import {
   MessageSquareWarning,
   ShieldCheck,
   Settings,
-} from 'lucide-react';
+} from "lucide-react";
+
+const API_BASE = "http://localhost:5000";
 
 // Admin Sidebar Fields
 const adminNavigationItems = [
-  { label: 'Dashboard', icon: LayoutDashboard },
-  { label: 'Analytics', icon: ChartNoAxesColumn },
-  { label: 'Manage Accounts', icon: Users },
-  { label: 'Reports & Complaints', icon: MessageSquareWarning },
-  { label: 'Company Verification', icon: ShieldCheck },
-  { label: 'Settings', icon: Settings },
-];
-
-// Statistics
-const stats = [
-  { title: 'Total Users', value: '1,248', growth: '+12%', icon: Users },
-  { title: 'Job Seekers', value: '842', growth: '+10%', icon: UserRound },
-  { title: 'Companies', value: '286', growth: '+8%', icon: Building2 },
-  { title: 'Total Jobs', value: '3,572', growth: '+15%', icon: BriefcaseBusiness },
-  { title: 'Total Applications', value: '8,946', growth: '+18%', icon: FileText },
+  { label: "Dashboard", icon: LayoutDashboard },
+  { label: "Analytics", icon: ChartNoAxesColumn },
+  { label: "Manage Accounts", icon: Users },
+  { label: "Reports & Complaints", icon: MessageSquareWarning },
+  { label: "Company Verification", icon: ShieldCheck },
+  { label: "Settings", icon: Settings },
 ];
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const location = useLocation();
 
-  const [activeTab, setActiveTab] = useState(
-    () => location.state?.activeTab || 'Dashboard'
-  );
+  const [activeTab, setActiveTab] = useState("Dashboard");
+
+  const [dashboardData, setDashboardData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Fetch dashboard statistics and chart data
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchDashboardStats = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const token =
+          localStorage.getItem("careerFluxToken") ||
+          sessionStorage.getItem("careerFluxToken") ||
+          localStorage.getItem("token") ||
+          sessionStorage.getItem("token");
+
+        if (!token) {
+          throw new Error("Authentication token not found. Please log in again.");
+        }
+
+        const response = await fetch(
+          `${API_BASE}/api/admin/dashboard-stats`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            signal: controller.signal,
+          }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || "Unable to fetch dashboard statistics."
+          );
+        }
+
+        setDashboardData(result);
+      } catch (err) {
+        if (err.name === "AbortError") return;
+
+        console.error("Dashboard statistics error:", err);
+        setError(err.message || "Something went wrong.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchDashboardStats();
+
+    return () => controller.abort();
+  }, []);
 
   // Sidebar Navigation
   const handleNavigate = (label) => {
-    if (label === 'Manage Accounts') {
-      navigate('/admin/manage-accounts');
-      return;
-    }
+  const routes = {
+    "Manage Accounts": "/admin/manage-accounts",
+    "Company Verification": "/admin/company-verification",
+    "Reports & Complaints": "/admin/reports-complaints",
+  };
 
-    // Company Verification is now its own page
-    if (label === 'Company Verification') {
-      navigate('/admin/company-verification');
-      return;
-    }
-
+  if (routes[label]) {
     setActiveTab(label);
+    navigate(routes[label]);
+    return;
+  }
+
+  if (label === "Dashboard") {
+    setActiveTab("Dashboard");
+    navigate("/admin");
+    return;
+  }
+
+  setActiveTab(label);
+};
+
+  // Dynamic statistics
+  const stats = [
+    {
+      title: "Total Users",
+      value: dashboardData?.stats?.totalUsers,
+      growth: dashboardData?.growth?.totalUsers,
+      icon: Users,
+    },
+    {
+      title: "Job Seekers",
+      value: dashboardData?.stats?.jobSeekers,
+      growth: dashboardData?.growth?.jobSeekers,
+      icon: UserRound,
+    },
+    {
+      title: "Companies",
+      value: dashboardData?.stats?.companies,
+      growth: dashboardData?.growth?.companies,
+      icon: Building2,
+    },
+    {
+      title: "Total Jobs",
+      value: dashboardData?.stats?.totalJobs,
+      growth: dashboardData?.growth?.totalJobs,
+      icon: BriefcaseBusiness,
+    },
+    {
+      title: "Total Applications",
+      value: dashboardData?.stats?.totalApplications,
+      growth: dashboardData?.growth?.totalApplications,
+      icon: FileText,
+    },
+  ];
+
+  const formatGrowth = (growth) => {
+    if (growth === null || growth === undefined) {
+      return "New";
+    }
+
+    if (growth > 0) {
+      return `+${growth}%`;
+    }
+
+    return `${growth}%`;
   };
 
   return (
@@ -76,7 +181,6 @@ export default function AdminDashboard() {
       welcomeTitle="Welcome back, Admin!"
       welcomeSubtitle="Here's what's happening with your platform today."
     >
-
       {/* Statistics Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {stats.map((stat) => {
@@ -93,14 +197,23 @@ export default function AdminDashboard() {
                 </p>
 
                 <h2 className="mt-2 text-2xl font-extrabold text-slate-900">
-                  {stat.value}
+                  {loading
+                    ? "--"
+                    : error
+                      ? "--"
+                      : (stat.value ?? 0).toLocaleString()}
                 </h2>
 
                 <div className="mt-3 flex flex-wrap items-center gap-1 text-sm">
-                  <TrendingUp size={14} className="shrink-0 text-brand-500" />
+                  <TrendingUp
+                    size={14}
+                    className="shrink-0 text-brand-500"
+                  />
 
                   <span className="font-bold text-brand-600">
-                    {stat.growth}
+                    {loading || error
+                      ? "--"
+                      : formatGrowth(stat.growth)}
                   </span>
 
                   <span className="text-xs text-slate-500">
@@ -117,38 +230,57 @@ export default function AdminDashboard() {
         })}
       </div>
 
+      {/* API Error */}
+      {error && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          {error}
+        </div>
+      )}
+
       {/* Dashboard */}
-      {activeTab === 'Dashboard' && (
+      {activeTab === "Dashboard" && (
         <>
+          {/* Analytics */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <PlatformChart />
-            <UserDistributionChart />
+            <PlatformChart
+              data={dashboardData?.monthlyGrowth || []}
+              loading={loading}
+            />
+
+            <UserDistributionChart
+              data={dashboardData?.userDistribution || []}
+              loading={loading}
+            />
           </div>
 
+          {/* Manage Accounts */}
+          <ManageAccounts mode="recent" />
+
+          {/* Reports & Complaints: Last 24 Hours */}
           <RecentComplaints />
 
+          {/* Company Verification */}
           <CompanyVerification recentOnly />
-
-          {/* Recently Added Users - Last 24 Hours */}
-          <ManageAccounts mode="recent" />
         </>
       )}
 
       {/* Analytics */}
-      {activeTab === 'Analytics' && (
+      {activeTab === "Analytics" && (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-          <PlatformChart />
-          <UserDistributionChart />
+          <PlatformChart
+            data={dashboardData?.monthlyGrowth || []}
+            loading={loading}
+          />
+
+          <UserDistributionChart
+            data={dashboardData?.userDistribution || []}
+            loading={loading}
+          />
         </div>
       )}
 
-      {/* Reports & Complaints */}
-      {activeTab === 'Reports & Complaints' && (
-        <RecentComplaints />
-      )}
-
       {/* Settings */}
-      {activeTab === 'Settings' && (
+      {activeTab === "Settings" && (
         <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-soft">
           <h3 className="text-lg font-bold text-slate-900">
             Settings
@@ -159,7 +291,6 @@ export default function AdminDashboard() {
           </p>
         </div>
       )}
-
     </DashboardLayout>
   );
 }

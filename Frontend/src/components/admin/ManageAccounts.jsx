@@ -1,7 +1,8 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, UserRound, ShieldCheck } from 'lucide-react';
+import { Search } from 'lucide-react';
+import LiveCount from '../LiveCount';
 
 export default function ManageAccounts({ mode = 'recent' }) {
   const navigate = useNavigate();
@@ -15,6 +16,10 @@ export default function ManageAccounts({ mode = 'recent' }) {
   const getToken = () =>
     localStorage.getItem('careerFluxToken') ||
     sessionStorage.getItem('careerFluxToken');
+
+  // Get consistent display name
+  const getDisplayName = (name) =>
+    name?.trim() || 'Name not provided';
 
   // Fetch users according to mode
   const fetchUsers = async () => {
@@ -56,6 +61,19 @@ export default function ManageAccounts({ mode = 'recent' }) {
   useEffect(() => {
     fetchUsers();
   }, [mode]);
+
+  // Get initials for users without profile pictures
+  const getInitials = (name) => {
+    const displayName = getDisplayName(name);
+
+    if (displayName === 'Name not provided') return 'U';
+
+    return displayName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join('');
+  };
 
   // Activate / Deactivate account
   const toggleStatus = async (user) => {
@@ -101,7 +119,7 @@ export default function ManageAccounts({ mode = 'recent' }) {
   };
 
   const filteredUsers = users.filter((user) =>
-    `${user._id} ${user.name} ${user.email} ${user.role}`
+    `${user._id} ${getDisplayName(user.name)} ${user.email} ${user.role}`
       .toLowerCase()
       .includes(search.toLowerCase())
   );
@@ -112,7 +130,7 @@ export default function ManageAccounts({ mode = 'recent' }) {
     <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-soft sm:p-6">
 
       {/* Heading */}
-      <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+      <div className="mb-1 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">
             {isRecentMode ? 'Recently Added Users' : 'Manage Accounts'}
@@ -154,6 +172,15 @@ export default function ManageAccounts({ mode = 'recent' }) {
         </div>
       </div>
 
+      {/* LiveCount on Manage Accounts page only */}
+      {!isRecentMode && !loading && !error && (
+        <div className="mb-2">
+          <LiveCount>
+            Showing {filteredUsers.length} of {users.length} accounts
+          </LiveCount>
+        </div>
+      )}
+
       {/* Error */}
       {error && (
         <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
@@ -177,7 +204,6 @@ export default function ManageAccounts({ mode = 'recent' }) {
           </thead>
 
           <tbody className="divide-y divide-stone-100">
-
             {loading ? (
               <tr>
                 <td colSpan="6" className="px-4 py-10 text-center text-sm text-slate-500">
@@ -192,19 +218,34 @@ export default function ManageAccounts({ mode = 'recent' }) {
                     #{index + 1}
                   </td>
 
+                  {/* Original profile picture and name - not clickable */}
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-600">
-                        {user.role === 'employer' ? (
-                          <ShieldCheck size={17} />
-                        ) : (
-                          <UserRound size={17} />
-                        )}
+
+                      {user.photo ? (
+                        <img
+                          src={user.photo}
+                          alt={`${getDisplayName(user.name)} profile`}
+                          className="h-9 w-9 shrink-0 rounded-full border border-stone-200 object-cover"
+                          onError={(event) => {
+                            event.currentTarget.style.display = 'none';
+                            event.currentTarget.nextElementSibling.style.display = 'flex';
+                          }}
+                        />
+                      ) : null}
+
+                      <div
+                        className={`h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand-100 bg-brand-100 text-xs font-bold text-brand-600 ${
+                          user.photo ? 'hidden' : 'flex'
+                        }`}
+                      >
+                        {getInitials(user.name)}
                       </div>
 
                       <span className="whitespace-nowrap text-sm font-semibold text-slate-800">
-                        {user.name || 'Name not provided'}
+                        {getDisplayName(user.name)}
                       </span>
+
                     </div>
                   </td>
 
@@ -260,16 +301,9 @@ export default function ManageAccounts({ mode = 'recent' }) {
                 </td>
               </tr>
             )}
-
           </tbody>
         </table>
       </div>
-
-      {/* Footer */}
-      <div className="mt-4 text-xs text-slate-500">
-        Showing {filteredUsers.length} of {users.length} accounts
-      </div>
-
     </section>
   );
 }

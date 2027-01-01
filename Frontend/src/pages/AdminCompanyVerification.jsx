@@ -1,6 +1,8 @@
+
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "../components/DashboardLayout";
 import CompanyVerification from "../components/admin/CompanyVerification";
+
 import {
   Users,
   LayoutDashboard,
@@ -23,12 +25,30 @@ export default function AdminCompanyVerification() {
   const navigate = useNavigate();
 
   const handleNavigate = (label) => {
-    if (label === "Company Verification") return;
-    if (label === "Manage Accounts") return navigate("/admin/manage-accounts");
-    navigate("/admin", { state: { activeTab: label } }); // AdminDashboard opens that tab
+    if (label === "Company Verification") {
+      return;
+    }
+
+    if (label === "Manage Accounts") {
+      navigate("/admin/manage-accounts");
+      return;
+    }
+
+    if (label === "Reports & Complaints") {
+      navigate("/admin/reports-complaints");
+      return;
+    }
+
+    if (label === "Dashboard") {
+      navigate("/admin");
+      return;
+    }
+
+    navigate("/admin", {
+      state: { activeTab: label },
+    });
   };
 
-  // no welcomeTitle / welcomeSubtitle and no stat cards on this page
   return (
     <DashboardLayout
       navigationItems={adminNavigationItems}

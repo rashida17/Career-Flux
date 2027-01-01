@@ -5,6 +5,7 @@ import {
   getAllUsers,
   getRecentUsers,
   updateUserStatus,
+  getDashboardStats,
 } from "../controllers/adminController.js";
 
 import {
@@ -13,6 +14,9 @@ import {
 } from "../middleware/authMiddleware.js";
 
 const router = Router();
+
+// Dashboard statistics and charts
+router.get("/dashboard-stats", protect, adminOnly, getDashboardStats);
 
 // Get all registered users
 router.get("/users", protect, adminOnly, getAllUsers);

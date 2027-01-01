@@ -1,6 +1,17 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, ArrowRight, Building2, CheckCircle2, ExternalLink, FileText, Globe, Search, ShieldCheck, ShieldOff } from "lucide-react";
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Globe,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
+
 import {
   listVerificationRequests,
   getVerificationRequestCounts,
@@ -8,6 +19,7 @@ import {
   rejectVerification,
   openVerificationDocument,
 } from "../../api/verification";
+
 import LiveCount from "../LiveCount";
 
 const FILTERS = [
@@ -18,22 +30,34 @@ const FILTERS = [
   { value: "unverified", label: "Unverified", countKey: "unverified" },
 ];
 
+const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
+
 const formatDate = (d) =>
-  d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "";
+  d
+    ? new Date(d).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
 
 function StatusBadge({ status }) {
-  if (status === "approved")
+  if (status === "approved") {
     return (
       <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-black uppercase text-emerald-800">
         <ShieldCheck size={13} /> Verified
       </span>
     );
-  if (status === "rejected")
+  }
+
+  if (status === "rejected") {
     return (
       <span className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700">
         Rejected
       </span>
     );
+  }
+
   return (
     <span className="rounded-full border border-stone-200 bg-stone-50 px-2.5 py-0.5 text-xs font-bold text-stone-700">
       Pending
@@ -43,6 +67,7 @@ function StatusBadge({ status }) {
 
 export default function CompanyVerification({ recentOnly = false }) {
   const navigate = useNavigate();
+
   const [filter, setFilter] = useState(recentOnly ? "" : "pending");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
@@ -57,37 +82,77 @@ export default function CompanyVerification({ recentOnly = false }) {
   const load = useCallback(() => {
     setLoading(true);
     setError("");
+
     Promise.all([
       listVerificationRequests(recentOnly ? "" : filter),
       recentOnly ? Promise.resolve(null) : getVerificationRequestCounts(),
     ])
       .then(([requests, requestCounts]) => {
-        setItems(recentOnly ? requests.slice(0, 5) : requests);
-        if (requestCounts) setCounts(requestCounts);
+        if (recentOnly) {
+          const now = Date.now();
+          const last24Hours = now - TWENTY_FOUR_HOURS;
+
+          const recentRequests = requests
+            .filter((request) => {
+              const submittedTime = new Date(request.submittedAt).getTime();
+
+              return (
+                Number.isFinite(submittedTime) &&
+                submittedTime >= last24Hours &&
+                submittedTime <= now
+              );
+            })
+            .sort(
+              (a, b) =>
+                new Date(b.submittedAt).getTime() -
+                new Date(a.submittedAt).getTime()
+            );
+
+          setItems(recentRequests.slice(0, 5));
+        } else {
+          setItems(requests);
+        }
+
+        if (requestCounts) {
+          setCounts(requestCounts);
+        }
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [filter, recentOnly]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   useEffect(() => {
     if (!toast) return undefined;
+
     const t = setTimeout(() => setToast(null), 2800);
+
     return () => clearTimeout(t);
   }, [toast]);
 
   const run = async (id, action, okMessage) => {
     setBusyId(id);
     setError("");
+
     try {
       await action();
-      setToast({ message: okMessage, type: "success" });
+
+      setToast({
+        message: okMessage,
+        type: "success",
+      });
+
       setRejectingId(null);
       setReason("");
       load();
     } catch (e) {
-      setToast({ message: e.message, type: "error" });
+      setToast({
+        message: e.message,
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
@@ -97,11 +162,15 @@ export default function CompanyVerification({ recentOnly = false }) {
     try {
       await openVerificationDocument(id);
     } catch (e) {
-      setToast({ message: e.message, type: "error" });
+      setToast({
+        message: e.message,
+        type: "error",
+      });
     }
   };
 
   const normalizedQuery = query.trim().toLowerCase();
+
   const visibleItems = items.filter((request) =>
     [
       request.company?.name,
@@ -118,20 +187,32 @@ export default function CompanyVerification({ recentOnly = false }) {
       <div className="mb-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className={recentOnly ? "text-lg font-bold text-slate-900" : "text-2xl font-black tracking-tight text-slate-900 sm:text-3xl"}>
-              {recentOnly ? "Recent Company Verification Requests" : "Company Verification"}
+            <h1
+              className={
+                recentOnly
+                  ? "text-lg font-bold text-slate-900"
+                  : "text-2xl font-black tracking-tight text-slate-900 sm:text-3xl"
+              }
+            >
+              {recentOnly
+                ? "Recent Company Verification Requests"
+                : "Company Verification"}
             </h1>
+
             <p className="mt-1 text-sm text-slate-500">
-              {recentOnly ? "Latest requests submitted by companies" : "Review legal documents before verifying a company"}
+              {recentOnly
+                ? "Requests submitted in the last 24 hours"
+                : "Review legal documents before verifying a company"}
             </p>
           </div>
+
           {recentOnly && (
             <button
               type="button"
               onClick={() => navigate("/admin/company-verification")}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-500 transition hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="whitespace-nowrap rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600"
             >
-              View All <ArrowRight size={16} />
+              View All
             </button>
           )}
         </div>
@@ -144,6 +225,7 @@ export default function CompanyVerification({ recentOnly = false }) {
           >
             {FILTERS.map((f) => {
               const active = filter === f.value;
+
               return (
                 <button
                   key={f.label}
@@ -158,9 +240,12 @@ export default function CompanyVerification({ recentOnly = false }) {
                   }`}
                 >
                   {f.label}
+
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] ${
-                      active ? "bg-white/20 text-white" : "bg-brand-50 text-brand-700"
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-brand-50 text-brand-700"
                     }`}
                   >
                     {counts ? counts[f.countKey] : "..."}
@@ -171,31 +256,39 @@ export default function CompanyVerification({ recentOnly = false }) {
           </div>
         )}
 
-        {!recentOnly && <div className="flex w-full justify-center border-t border-stone-100 pt-5">
-          <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
-            <div className="flex flex-1 items-center rounded-xl border border-stone-200 bg-cream px-4 py-2.5 transition focus-within:border-brand-500 focus-within:bg-white">
-              <input
-                type="text"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search by company name, email or website..."
-                aria-label="Search companies"
-                className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none placeholder:text-slate-400"
-              />
+        {!recentOnly && (
+          <div className="flex w-full justify-center border-t border-stone-100 pt-5">
+            <div className="flex w-full max-w-xl items-center gap-2 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
+              <div className="flex flex-1 items-center rounded-xl border border-stone-200 bg-cream px-4 py-2.5 transition focus-within:border-brand-500 focus-within:bg-white">
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search by company name, email or website..."
+                  aria-label="Search companies"
+                  className="w-full bg-transparent text-xs font-semibold text-slate-800 outline-none placeholder:text-slate-400"
+                />
+              </div>
+
+              <span
+                aria-hidden="true"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white"
+              >
+                <Search size={16} />
+              </span>
             </div>
-            <span
-              aria-hidden="true"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white"
-            >
-              <Search size={16} />
-            </span>
           </div>
-        </div>}
+        )}
       </div>
 
-      {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
+      {error && (
+        <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      )}
 
-      {!loading && (
+      {/* LiveCount only on the Company Verification page, not dashboard */}
+      {!recentOnly && !loading && (
         <div className="mb-3">
           <LiveCount>
             Showing {visibleItems.length} of {items.length} requests
@@ -204,10 +297,14 @@ export default function CompanyVerification({ recentOnly = false }) {
       )}
 
       {loading ? (
-        <p className="py-10 text-center text-sm text-slate-500">Loading requests...</p>
+        <p className="py-10 text-center text-sm text-slate-500">
+          Loading requests...
+        </p>
       ) : visibleItems.length === 0 ? (
         <p className="py-10 text-center text-sm text-slate-500">
-          {normalizedQuery ? "No companies match your search." : "No verification requests here."}
+          {normalizedQuery
+            ? "No companies match your search."
+            : "No verification requests here."}
         </p>
       ) : (
         <div className="space-y-3">
@@ -219,7 +316,11 @@ export default function CompanyVerification({ recentOnly = false }) {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 items-start gap-3">
                   {r.company?.logo ? (
-                    <img src={r.company.logo} alt="" className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 bg-white object-contain p-1" />
+                    <img
+                      src={r.company.logo}
+                      alt=""
+                      className="h-11 w-11 shrink-0 rounded-xl border border-stone-200 bg-white object-contain p-1"
+                    />
                   ) : (
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500">
                       <Building2 size={22} />
@@ -228,16 +329,30 @@ export default function CompanyVerification({ recentOnly = false }) {
 
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-slate-900">{r.company?.name || "Unknown company"}</p>
+                      <p className="font-semibold text-slate-900">
+                        {r.company?.name || "Unknown company"}
+                      </p>
+
                       <StatusBadge status={r.status} />
                     </div>
 
-                    <p className="mt-1 break-all text-sm text-slate-500">{r.company?.email || r.accountEmail}</p>
+                    <p className="mt-1 break-all text-sm text-slate-500">
+                      {r.company?.email || r.accountEmail}
+                    </p>
 
                     {r.website && (
                       <p className="mt-2 flex items-start gap-2 text-sm text-slate-600">
-                        <Globe size={16} className="mt-0.5 shrink-0 text-brand-500" />
-                        <a href={r.website} target="_blank" rel="noreferrer" className="break-all hover:text-brand-600 hover:underline">
+                        <Globe
+                          size={16}
+                          className="mt-0.5 shrink-0 text-brand-500"
+                        />
+
+                        <a
+                          href={r.website}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="break-all hover:text-brand-600 hover:underline"
+                        >
                           {r.website}
                         </a>
                       </p>
@@ -248,40 +363,53 @@ export default function CompanyVerification({ recentOnly = false }) {
                       onClick={() => viewDocument(r.id)}
                       className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-brand-600 hover:text-brand-700"
                     >
-                      <FileText size={16} /> View document <ExternalLink size={13} />
+                      <FileText size={16} />
+                      View document
+                      <ExternalLink size={13} />
                     </button>
 
                     <p className="mt-2 text-xs text-slate-400">
                       Submitted {formatDate(r.submittedAt)}
-                      {r.reviewedAt && ` · Reviewed ${formatDate(r.reviewedAt)}`}
+                      {r.reviewedAt &&
+                        ` · Reviewed ${formatDate(r.reviewedAt)}`}
                     </p>
 
                     {r.status === "rejected" && r.rejectionReason && (
-                      <p className="mt-2 text-sm text-brand-700">Reason: {r.rejectionReason}</p>
+                      <p className="mt-2 text-sm text-brand-700">
+                        Reason: {r.rejectionReason}
+                      </p>
                     )}
                   </div>
                 </div>
 
-                {(r.status === "pending" ) && rejectingId !== r.id && (
+                {r.status === "pending" && rejectingId !== r.id && (
                   <div className="flex shrink-0 gap-2">
                     <button
                       type="button"
                       disabled={busyId === r.id}
-                      onClick={() => run(r.id, () => approveVerification(r.id), "Company verified. The employer was notified.")}
+                      onClick={() =>
+                        run(
+                          r.id,
+                          () => approveVerification(r.id),
+                          "Company verified. The employer was notified."
+                        )
+                      }
                       className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-60"
                     >
                       {busyId === r.id ? "Working..." : "Verify Company"}
                     </button>
-                    {r.status === "pending" && (
-                      <button
-                        type="button"
-                        disabled={busyId === r.id}
-                        onClick={() => { setRejectingId(r.id); setReason(""); }}
-                        className="rounded-lg border border-slate-700 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-brand-500 hover:text-brand-500 disabled:opacity-60"
-                      >
-                        Reject
-                      </button>
-                    )}
+
+                    <button
+                      type="button"
+                      disabled={busyId === r.id}
+                      onClick={() => {
+                        setRejectingId(r.id);
+                        setReason("");
+                      }}
+                      className="rounded-lg border border-slate-700 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-brand-500 hover:text-brand-500 disabled:opacity-60"
+                    >
+                      Reject
+                    </button>
                   </div>
                 )}
               </div>
@@ -291,6 +419,7 @@ export default function CompanyVerification({ recentOnly = false }) {
                   <label className="block text-sm font-semibold text-slate-800">
                     Reason for rejection (sent to the employer)
                   </label>
+
                   <textarea
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
@@ -299,15 +428,23 @@ export default function CompanyVerification({ recentOnly = false }) {
                     placeholder="e.g. The document is unreadable. Please upload a clear PDF of your registration certificate."
                     className="w-full rounded-xl border border-stone-300 bg-white p-3 text-sm focus:border-brand-500 focus:outline-none"
                   />
+
                   <div className="flex gap-2">
                     <button
                       type="button"
                       disabled={busyId === r.id || reason.trim().length < 5}
-                      onClick={() => run(r.id, () => rejectVerification(r.id, reason.trim()), "Request rejected. The employer was notified.")}
+                      onClick={() =>
+                        run(
+                          r.id,
+                          () => rejectVerification(r.id, reason.trim()),
+                          "Request rejected. The employer was notified."
+                        )
+                      }
                       className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-60"
                     >
                       Confirm rejection
                     </button>
+
                     <button
                       type="button"
                       onClick={() => setRejectingId(null)}
@@ -322,6 +459,7 @@ export default function CompanyVerification({ recentOnly = false }) {
           ))}
         </div>
       )}
+
       {toast && (
         <div
           role="status"
@@ -332,6 +470,7 @@ export default function CompanyVerification({ recentOnly = false }) {
           ) : (
             <CheckCircle2 size={15} className="text-brand-200" />
           )}
+
           <span>{toast.message}</span>
         </div>
       )}

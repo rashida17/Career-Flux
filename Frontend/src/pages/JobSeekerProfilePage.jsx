@@ -1,5 +1,10 @@
+
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import {
+  useNavigate,
+  useOutletContext,
+  useSearchParams,
+} from "react-router-dom";
 import {
   Mail,
   Phone,
@@ -69,52 +74,82 @@ function openProof(ev) {
       const [header, rawBase64] = link.split(",");
       const cleanBase64 = (rawBase64 || "").replace(/\s+/g, "");
       const mimeMatch = header?.match(/data:(.*?);base64/);
-      const mimeType = mimeMatch ? mimeMatch[1] : "application/octet-stream";
+      const mimeType = mimeMatch
+        ? mimeMatch[1]
+        : "application/octet-stream";
 
       const byteCharacters = atob(cleanBase64);
       const byteNumbers = new Array(byteCharacters.length);
+
       for (let i = 0; i < byteCharacters.length; i++) {
         byteNumbers[i] = byteCharacters.charCodeAt(i);
       }
 
-      const blob = new Blob([new Uint8Array(byteNumbers)], { type: mimeType });
+      const blob = new Blob([new Uint8Array(byteNumbers)], {
+        type: mimeType,
+      });
+
       const blobUrl = URL.createObjectURL(blob);
-      const opened = window.open(blobUrl, "_blank", "noopener,noreferrer");
+      const opened = window.open(
+        blobUrl,
+        "_blank",
+        "noopener,noreferrer"
+      );
+
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+
       if (!opened) {
         return {
           ok: false,
           message: "Popup blocked. Please allow popups to view proof.",
         };
       }
+
       return { ok: true };
     } catch (err) {
       console.error("Could not open proof file:", err);
-      return { ok: false, message: "Unable to open proof attachment." };
+      return {
+        ok: false,
+        message: "Unable to open proof attachment.",
+      };
     }
   }
 
   if (/^https?:\/\//i.test(link) || link.startsWith("blob:")) {
-    const opened = window.open(link, "_blank", "noopener,noreferrer");
+    const opened = window.open(
+      link,
+      "_blank",
+      "noopener,noreferrer"
+    );
+
     if (!opened) {
       return {
         ok: false,
         message: "Popup blocked. Please allow popups to view proof.",
       };
     }
+
     return { ok: true };
   }
 
-  return { ok: false, message: "Unsupported proof link format." };
+  return {
+    ok: false,
+    message: "Unsupported proof link format.",
+  };
 }
 
 /* "2021-03-01" -> "Mar 2021" */
 function formatMonthYear(iso) {
   if (!iso) return "";
+
   const [year, month] = String(iso).split("-");
   if (!year) return "";
+
   const idx = Number(month) - 1;
-  return idx >= 0 && idx < 12 ? `${MONTHS_SHORT[idx]} ${year}` : year;
+
+  return idx >= 0 && idx < 12
+    ? `${MONTHS_SHORT[idx]} ${year}`
+    : year;
 }
 
 /* Works with the new date fields and with old year-only data */
@@ -122,6 +157,7 @@ function formatPeriod(item = {}) {
   const start = item.startDate
     ? formatMonthYear(item.startDate)
     : item.startYear || "";
+
   const end = item.current
     ? "Present"
     : item.endDate
@@ -129,6 +165,7 @@ function formatPeriod(item = {}) {
     : item.endYear || "";
 
   if (!start && !end) return "";
+
   return `${start} – ${end || "N/A"}`.trim();
 }
 
@@ -140,6 +177,7 @@ function getLocationText(profile) {
 
 function getPhoneText(profile) {
   if (!profile.phone_number) return "";
+
   return `${profile.phone_code || ""} ${profile.phone_number}`.trim();
 }
 
@@ -179,6 +217,7 @@ function ProfileView({
   certifications,
   projects,
   onOpenProof,
+  isReadOnly = false,
 }) {
   const [imgError, setImgError] = useState(false);
 
@@ -195,8 +234,13 @@ function ProfileView({
     },
   ].filter((item) => item.text);
 
-  const hasEducation = education.some((e) => e.institute || e.degree);
-  const hasExperience = experience.some((e) => e.title || e.company);
+  const hasEducation = education.some(
+    (e) => e.institute || e.degree
+  );
+
+  const hasExperience = experience.some(
+    (e) => e.title || e.company
+  );
 
   const hasSidebarContent =
     hasPhoto ||
@@ -215,23 +259,22 @@ function ProfileView({
 
   if (isEmpty) {
     return (
-      <div
-        className="rounded-3xl border border-stone-200/90 bg-white p-10 text-center shadow-2xs"
-      >
+      <div className="rounded-3xl border border-stone-200/90 bg-white p-10 text-center shadow-2xs">
         <p className="text-sm font-semibold text-stone-700">
           Your profile is empty.
         </p>
+
         <p className="mt-1 text-xs text-stone-500">
-          Click Edit Profile to add your details and they will appear here.
+          {isReadOnly
+            ? "This user's profile information is not available."
+            : "Click Edit Profile to add your details and they will appear here."}
         </p>
       </div>
     );
   }
 
   return (
-    <div
-      className="overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-2xs"
-    >
+    <div className="overflow-hidden rounded-3xl border border-stone-200/90 bg-white shadow-2xs">
       <div
         className={`grid grid-cols-1 ${
           hasSidebarContent ? "md:grid-cols-[17rem_1fr]" : ""
@@ -250,18 +293,27 @@ function ProfileView({
             )}
 
             <div
-              className={`space-y-7 px-6 pb-9 ${hasPhoto ? "pt-7" : "pt-9"}`}
+              className={`space-y-7 px-6 pb-9 ${
+                hasPhoto ? "pt-7" : "pt-9"
+              }`}
             >
               {contactItems.length > 0 && (
                 <section>
-                  <SidebarHeading>Contact Information</SidebarHeading>
+                  <SidebarHeading>
+                    Contact Information
+                  </SidebarHeading>
+
                   <ul className="space-y-2.5 text-xs font-medium text-stone-800">
                     {contactItems.map(({ icon: Icon, text }) => (
-                      <li key={text} className="flex items-start gap-2.5">
+                      <li
+                        key={text}
+                        className="flex items-start gap-2.5"
+                      >
                         <Icon
                           size={14}
                           className="mt-0.5 shrink-0 text-[#c84b31]"
                         />
+
                         <span className="break-words">{text}</span>
                       </li>
                     ))}
@@ -272,6 +324,7 @@ function ProfileView({
               {hasEducation && (
                 <section>
                   <SidebarHeading>Education</SidebarHeading>
+
                   <div className="space-y-4">
                     {education
                       .filter((edu) => edu.institute || edu.degree)
@@ -282,11 +335,13 @@ function ProfileView({
                               {formatPeriod(edu)}
                             </p>
                           )}
+
                           {edu.institute && (
                             <p className="text-xs font-bold text-stone-900">
                               {edu.institute}
                             </p>
                           )}
+
                           {edu.degree && (
                             <p className="text-xs text-stone-700">
                               {edu.degree}
@@ -301,6 +356,7 @@ function ProfileView({
               {skills.length > 0 && (
                 <section>
                   <SidebarHeading>Skills</SidebarHeading>
+
                   <ul className="space-y-1.5 text-xs font-medium text-stone-800">
                     {skills.map((skill, idx) => (
                       <li
@@ -308,6 +364,7 @@ function ProfileView({
                         className="flex items-start gap-2.5"
                       >
                         <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#c84b31]" />
+
                         {skill.skill_name}
                       </li>
                     ))}
@@ -318,6 +375,7 @@ function ProfileView({
               {certifications.length > 0 && (
                 <section>
                   <SidebarHeading>Certifications</SidebarHeading>
+
                   <ul className="space-y-2 text-xs text-stone-800">
                     {certifications.map((ev, idx) => (
                       <li
@@ -325,8 +383,10 @@ function ProfileView({
                         className="flex items-start gap-2.5"
                       >
                         <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[#c84b31]" />
+
                         <span className="leading-snug">
                           {ev.evidence_title}
+
                           {canOpenProofLink(ev.proof_link) && (
                             <button
                               type="button"
@@ -356,6 +416,7 @@ function ProfileView({
                   {profile.full_name}
                 </h1>
               )}
+
               {profile.target_role && (
                 <p className="mt-2 text-base font-semibold text-[#c84b31]">
                   {profile.target_role}
@@ -368,6 +429,7 @@ function ProfileView({
             {profile.bio && (
               <section>
                 <MainHeading>Professional Summary</MainHeading>
+
                 <p className="text-sm leading-relaxed text-stone-700">
                   {profile.bio}
                 </p>
@@ -391,16 +453,20 @@ function ProfileView({
                                 .join("  |  ")}
                             </p>
                           )}
+
                           {exp.title && (
                             <p className="text-[13.5px] font-bold text-stone-900">
                               {exp.title}
                             </p>
                           )}
+
                           {toBullets(exp.description).length > 0 && (
                             <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-stone-700">
-                              {toBullets(exp.description).map((line, i) => (
-                                <li key={i}>{line}</li>
-                              ))}
+                              {toBullets(exp.description).map(
+                                (line, i) => (
+                                  <li key={i}>{line}</li>
+                                )
+                              )}
                             </ul>
                           )}
                         </div>
@@ -417,6 +483,7 @@ function ProfileView({
             {projects.length > 0 && (
               <section>
                 <MainHeading>Projects</MainHeading>
+
                 <div className="space-y-4">
                   {projects.map((ev, idx) => (
                     <div key={ev._id || idx}>
@@ -424,11 +491,13 @@ function ProfileView({
                         <p className="text-[13.5px] font-bold text-stone-900">
                           {ev.evidence_title}
                         </p>
+
                         {ev.skillName && (
                           <span className="rounded-full bg-[#fdf4f2] px-2.5 py-0.5 text-[11px] font-semibold text-[#942e1a] ring-1 ring-[#f8cfc7]">
                             {ev.skillName}
                           </span>
                         )}
+
                         {canOpenProofLink(ev.proof_link) && (
                           <button
                             type="button"
@@ -440,6 +509,7 @@ function ProfileView({
                           </button>
                         )}
                       </div>
+
                       {ev.description && (
                         <p className="mt-1 text-xs leading-relaxed text-stone-700">
                           {ev.description}
@@ -493,42 +563,69 @@ const pdfClean = (t) =>
 function loadCoverImage(src, ratio) {
   return new Promise((resolve) => {
     const img = new Image();
+
     img.crossOrigin = "anonymous";
+
     img.onload = () => {
       try {
         const w = 800;
         const h = Math.round(w / ratio);
+
         const canvas = document.createElement("canvas");
         canvas.width = w;
         canvas.height = h;
+
         const ctx = canvas.getContext("2d");
         const scale = Math.max(w / img.width, h / img.height);
+
         const dw = img.width * scale;
         const dh = img.height * scale;
-        ctx.drawImage(img, (w - dw) / 2, 0, dw, dh); // keep the top (face)
+
+        ctx.drawImage(img, (w - dw) / 2, 0, dw, dh);
+
         resolve(canvas.toDataURL("image/jpeg", 0.9));
       } catch {
         resolve(null);
       }
     };
+
     img.onerror = () => resolve(null);
     img.src = src;
   });
 }
 
 async function buildCvPdf(profile, data) {
-  const { skills, experience, education, certifications, projects } = data;
+  const {
+    skills,
+    experience,
+    education,
+    certifications,
+    projects,
+  } = data;
+
   const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+
+  const doc = new jsPDF({
+    unit: "mm",
+    format: "a4",
+  });
+
   const C = PDF_COLORS;
 
   const drawSidebarBg = () => {
     doc.setFillColor(...C.tint);
     doc.rect(0, 0, PDF.SIDE_W, PDF.H, "F");
   };
+
   drawSidebarBg();
 
-  const side = { x: 12, w: PDF.SIDE_W - 24, y: PDF.TOP, page: 1 };
+  const side = {
+    x: 12,
+    w: PDF.SIDE_W - 24,
+    y: PDF.TOP,
+    page: 1,
+  };
+
   const main = {
     x: PDF.SIDE_W + 10,
     w: PDF.W - PDF.SIDE_W - 24,
@@ -540,158 +637,312 @@ async function buildCvPdf(profile, data) {
   const room = (col, need) => {
     if (col.y + need > PDF.BOTTOM) {
       col.page += 1;
+
       while (doc.getNumberOfPages() < col.page) {
         doc.addPage();
         drawSidebarBg();
       }
+
       col.y = PDF.TOP;
     }
+
     doc.setPage(col.page);
   };
 
   const text = (
     col,
     str,
-    { size = 9, bold = false, color = C.body, indent = 0, gap = 0, upper = false, lh = 1.4 } = {}
+    {
+      size = 9,
+      bold = false,
+      color = C.body,
+      indent = 0,
+      gap = 0,
+      upper = false,
+      lh = 1.4,
+    } = {}
   ) => {
-    const t = pdfClean(upper ? String(str ?? "").toUpperCase() : str).trim();
+    const t = pdfClean(
+      upper ? String(str ?? "").toUpperCase() : str
+    ).trim();
+
     if (!t) return;
 
     const lineH = size * 0.3528 * lh;
+
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(size);
+
     const lines = doc.splitTextToSize(t, col.w - indent);
 
     for (const line of lines) {
       room(col, lineH);
+
       doc.setFont("helvetica", bold ? "bold" : "normal");
       doc.setFontSize(size);
       doc.setTextColor(...color);
+
       doc.text(line, col.x + indent, col.y + lineH * 0.75);
+
       col.y += lineH;
     }
+
     col.y += gap;
   };
 
   const rule = (col, color, width) => {
     room(col, 3);
+
     doc.setDrawColor(...color);
     doc.setLineWidth(width);
+
     doc.line(col.x, col.y, col.x + col.w, col.y);
+
     col.y += 3.2;
   };
 
   const sideHeading = (label) => {
-    text(side, label, { size: 8.5, bold: true, color: C.dark, upper: true, gap: 0.8 });
+    text(side, label, {
+      size: 8.5,
+      bold: true,
+      color: C.dark,
+      upper: true,
+      gap: 0.8,
+    });
+
     rule(side, C.terracotta, 0.25);
   };
 
   const mainHeading = (label) => {
-    text(main, label, { size: 10, bold: true, color: C.ink, upper: true, gap: 0.8 });
+    text(main, label, {
+      size: 10,
+      bold: true,
+      color: C.ink,
+      upper: true,
+      gap: 0.8,
+    });
+
     rule(main, C.terracotta, 0.7);
   };
 
   const bullet = (col, str, opts = {}) => {
     const size = opts.size || 9;
     const lineH = size * 0.3528 * 1.4;
+
     room(col, lineH);
+
     doc.setFillColor(...C.terracotta);
-    doc.circle(col.x + 1.1, col.y + lineH * 0.5, 0.5, "F");
-    text(col, str, { size, indent: 4, gap: opts.gap ?? 1, color: opts.color || C.body });
+    doc.circle(
+      col.x + 1.1,
+      col.y + lineH * 0.5,
+      0.5,
+      "F"
+    );
+
+    text(col, str, {
+      size,
+      indent: 4,
+      gap: opts.gap ?? 1,
+      color: opts.color || C.body,
+    });
   };
 
   /* ---------- Sidebar ---------- */
   let hasPhotoImage = false;
+
   if (profile.photo) {
-    const img = await loadCoverImage(profile.photo, PDF.SIDE_W / PDF.PHOTO_H);
+    const img = await loadCoverImage(
+      profile.photo,
+      PDF.SIDE_W / PDF.PHOTO_H
+    );
+
     if (img) {
-      doc.addImage(img, "JPEG", 0, 0, PDF.SIDE_W, PDF.PHOTO_H);
+      doc.addImage(
+        img,
+        "JPEG",
+        0,
+        0,
+        PDF.SIDE_W,
+        PDF.PHOTO_H
+      );
+
       side.y = PDF.PHOTO_H + 9;
       hasPhotoImage = true;
     }
   }
-  if (!hasPhotoImage) side.y = PDF.TOP + 2;
+
+  if (!hasPhotoImage) {
+    side.y = PDF.TOP + 2;
+  }
 
   const contactLines = [
     getPhoneText(profile),
     profile.email,
-    [profile.address, getLocationText(profile)].filter(Boolean).join(", "),
+    [profile.address, getLocationText(profile)]
+      .filter(Boolean)
+      .join(", "),
   ].filter(Boolean);
 
   if (contactLines.length) {
     sideHeading("Contact");
+
     contactLines.forEach((line) =>
-      text(side, line, { size: 8.5, color: C.ink, gap: 1.6 })
+      text(side, line, {
+        size: 8.5,
+        color: C.ink,
+        gap: 1.6,
+      })
     );
+
     side.y += 4;
   }
 
-  const eduList = education.filter((e) => e.institute || e.degree);
+  const eduList = education.filter(
+    (e) => e.institute || e.degree
+  );
+
   if (eduList.length) {
     sideHeading("Education");
+
     eduList.forEach((edu) => {
-      text(side, formatPeriod(edu), { size: 7.5, color: C.muted });
-      text(side, edu.institute, { size: 8.5, bold: true, color: C.ink });
-      text(side, edu.degree, { size: 8.5, gap: 3 });
+      text(side, formatPeriod(edu), {
+        size: 7.5,
+        color: C.muted,
+      });
+
+      text(side, edu.institute, {
+        size: 8.5,
+        bold: true,
+        color: C.ink,
+      });
+
+      text(side, edu.degree, {
+        size: 8.5,
+        gap: 3,
+      });
     });
+
     side.y += 2;
   }
 
   if (skills.length) {
     sideHeading("Skills");
+
     skills.forEach((sk) =>
-      bullet(side, sk.skill_name, { size: 8.5, color: C.ink, gap: 0.8 })
+      bullet(side, sk.skill_name, {
+        size: 8.5,
+        color: C.ink,
+        gap: 0.8,
+      })
     );
+
     side.y += 4;
   }
 
   if (certifications.length) {
     sideHeading("Certifications");
+
     certifications.forEach((ev) =>
-      bullet(side, ev.evidence_title, { size: 8.5, color: C.ink, gap: 1.2 })
+      bullet(side, ev.evidence_title, {
+        size: 8.5,
+        color: C.ink,
+        gap: 1.2,
+      })
     );
   }
 
   /* ---------- Main column ---------- */
-  text(main, profile.full_name, { size: 26, bold: true, color: C.ink, upper: true, lh: 1.15, gap: 1 });
-  text(main, profile.target_role, { size: 13, bold: true, color: C.terracotta, gap: 8 });
+  text(main, profile.full_name, {
+    size: 26,
+    bold: true,
+    color: C.ink,
+    upper: true,
+    lh: 1.15,
+    gap: 1,
+  });
+
+  text(main, profile.target_role, {
+    size: 13,
+    bold: true,
+    color: C.terracotta,
+    gap: 8,
+  });
 
   if (profile.bio) {
     mainHeading("Professional Summary");
-    text(main, profile.bio, { size: 9.5, lh: 1.5, gap: 8 });
+
+    text(main, profile.bio, {
+      size: 9.5,
+      lh: 1.5,
+      gap: 8,
+    });
   }
 
-  const expList = experience.filter((e) => e.title || e.company);
+  const expList = experience.filter(
+    (e) => e.title || e.company
+  );
+
   if (expList.length || profile.is_fresher) {
     mainHeading("Work Experience");
 
     if (expList.length) {
       expList.forEach((exp) => {
-        text(main, [formatPeriod(exp), exp.company].filter(Boolean).join("  |  "), {
-          size: 8,
-          color: C.muted,
-        });
-        text(main, exp.title, { size: 10.5, bold: true, color: C.ink, gap: 1 });
-        toBullets(exp.description).forEach((line) =>
-          bullet(main, line, { size: 9, gap: 1 })
+        text(
+          main,
+          [formatPeriod(exp), exp.company]
+            .filter(Boolean)
+            .join("  |  "),
+          {
+            size: 8,
+            color: C.muted,
+          }
         );
+
+        text(main, exp.title, {
+          size: 10.5,
+          bold: true,
+          color: C.ink,
+          gap: 1,
+        });
+
+        toBullets(exp.description).forEach((line) =>
+          bullet(main, line, {
+            size: 9,
+            gap: 1,
+          })
+        );
+
         main.y += 4;
       });
     } else {
-      text(main, "Fresher / early-career candidate.", { size: 9.5, gap: 4 });
+      text(main, "Fresher / early-career candidate.", {
+        size: 9.5,
+        gap: 4,
+      });
     }
+
     main.y += 3;
   }
 
   if (projects.length) {
     mainHeading("Projects");
+
     projects.forEach((ev) => {
-      text(main, ev.evidence_title, { size: 10.5, bold: true, color: C.ink });
+      text(main, ev.evidence_title, {
+        size: 10.5,
+        bold: true,
+        color: C.ink,
+      });
+
       text(main, ev.skillName ? `Skill: ${ev.skillName}` : "", {
         size: 8,
         color: C.terracotta,
       });
-      text(main, ev.description, { size: 9, gap: 4 });
+
+      text(main, ev.description, {
+        size: 9,
+        gap: 4,
+      });
     });
   }
 
@@ -711,27 +962,44 @@ export default function JobSeekerProfilePage({
   const outlet = useOutletContext() || {};
   const routerNavigate = useNavigate();
   const [searchParams] = useSearchParams();
+
   const viewedSeekerId = searchParams.get("seekerId");
   const backSource = searchParams.get("from");
+
+  // Admin public profile view is read-only
+  const isAdminView = backSource === "admin";
+
   const user = propUser || outlet.user || {};
+
   const backLink =
     isEmployerView && backSource === "all-applications"
-      ? { label: "Back to All Applications", path: "/employerdashboard/all-applications" }
+      ? {
+          label: "Back to All Applications",
+          path: "/employerdashboard/all-applications",
+        }
       : isEmployerView && backSource === "search-candidates"
-        ? { label: "Back to Search Candidates", path: "/employerdashboard/search-candidates" }
-        : null;
+      ? {
+          label: "Back to Search Candidates",
+          path: "/employerdashboard/search-candidates",
+        }
+      : null;
 
   const handleNavigate = (tab) => {
     if (typeof propOnNavigate === "function") {
       propOnNavigate(tab);
       return;
     }
+
     if (typeof outlet.onNavigate === "function") {
       outlet.onNavigate(tab);
       return;
     }
-    if (tab === "My Profile") routerNavigate("/jobseekerdashboard/profile");
-    else if (tab === "My Skills") routerNavigate("/jobseekerdashboard/skills");
+
+    if (tab === "My Profile") {
+      routerNavigate("/jobseekerdashboard/profile");
+    } else if (tab === "My Skills") {
+      routerNavigate("/jobseekerdashboard/skills");
+    }
   };
 
   const [profile, setProfile] = useState(null);
@@ -747,35 +1015,56 @@ export default function JobSeekerProfilePage({
     const fetchResumeProfile = async () => {
       setLoading(true);
       setError("");
+
       try {
         const token = getAuthToken();
+
         if (!token) {
           if (active) {
             setProfile(null);
-            setError("Please sign in again to view your profile.");
+            setError(
+              "Please sign in again to view your profile."
+            );
           }
+
           return;
         }
 
         const profileId = viewedSeekerId || "me";
+
         const response = await fetch(
-          `${API_BASE_URL}/api/jobseeker/skills/public-profile/${encodeURIComponent(profileId)}`,
-          { headers: { Authorization: `Bearer ${token}` } },
+          `${API_BASE_URL}/api/jobseeker/skills/public-profile/${encodeURIComponent(
+            profileId
+          )}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
         );
+
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || "Failed to load your profile.");
+          throw new Error(
+            data.message || "Failed to load your profile."
+          );
         }
 
         if (active) {
-          setProfile({ ...EMPTY_PROFILE, ...(data.profile || {}) });
+          setProfile({
+            ...EMPTY_PROFILE,
+            ...(data.profile || {}),
+          });
         }
       } catch (err) {
         console.error("Failed to fetch resume profile:", err);
+
         if (active) {
           setProfile(null);
-          setError(err.message || "Failed to load your profile.");
+          setError(
+            err.message || "Failed to load your profile."
+          );
         }
       } finally {
         if (active) {
@@ -785,6 +1074,7 @@ export default function JobSeekerProfilePage({
     };
 
     fetchResumeProfile();
+
     return () => {
       active = false;
     };
@@ -797,21 +1087,32 @@ export default function JobSeekerProfilePage({
   /* Every proof item, tagged with the skill it belongs to */
   const evidenceItems = useMemo(() => {
     const list = [];
+
     for (const sk of skills) {
       for (const ev of sk.evidence || []) {
-        list.push({ ...ev, skillName: sk.skill_name });
+        list.push({
+          ...ev,
+          skillName: sk.skill_name,
+        });
       }
     }
+
     return list;
   }, [skills]);
 
   const certifications = useMemo(
-    () => evidenceItems.filter((ev) => ev.evidence_type === "Certificate"),
+    () =>
+      evidenceItems.filter(
+        (ev) => ev.evidence_type === "Certificate"
+      ),
     [evidenceItems]
   );
 
   const projects = useMemo(
-    () => evidenceItems.filter((ev) => ev.evidence_type !== "Certificate"),
+    () =>
+      evidenceItems.filter(
+        (ev) => ev.evidence_type !== "Certificate"
+      ),
     [evidenceItems]
   );
 
@@ -840,10 +1141,14 @@ export default function JobSeekerProfilePage({
         certifications,
         projects,
       });
-      doc.save(safeName); // saves straight to Downloads
+
+      doc.save(safeName);
     } catch (err) {
       console.error("CV download failed:", err);
-      setDownloadError("Could not create your CV. Please try again.");
+
+      setDownloadError(
+        "Could not create your CV. Please try again."
+      );
     } finally {
       setIsDownloading(false);
     }
@@ -870,44 +1175,65 @@ export default function JobSeekerProfilePage({
             <span>{backLink.label}</span>
           </button>
         )}
+
         {downloadError && (
-          <p className="mr-auto text-xs font-semibold text-rose-700" role="alert">
+          <p
+            className="mr-auto text-xs font-semibold text-rose-700"
+            role="alert"
+          >
             {downloadError}
           </p>
         )}
 
-        {!isEmployerView && (
+        {/* Hide Edit Profile for Employer and Admin views */}
+        {!isEmployerView && !isAdminView && (
           <button
             type="button"
             onClick={() => handleNavigate("My Profile")}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 transition-colors hover:bg-[#faf8f5]"
           >
-            <Pencil size={13} className="text-[#c84b31]" />
+            <Pencil
+              size={13}
+              className="text-[#c84b31]"
+            />
+
             <span>Edit Profile</span>
           </button>
         )}
 
         <button
           type="button"
-          disabled={isDownloading || loading || Boolean(error)}
+          disabled={
+            isDownloading ||
+            loading ||
+            Boolean(error)
+          }
           onClick={handleDownloadCv}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#c84b31] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#b03b23] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Download size={13} />
-          <span>{isDownloading ? "Preparing CV..." : "Download CV"}</span>
+
+          <span>
+            {isDownloading
+              ? "Preparing CV..."
+              : "Download CV"}
+          </span>
         </button>
       </div>
 
       {loading && (
         <div className="space-y-4">
           <div className="h-28 animate-pulse rounded-2xl border border-stone-200 bg-white" />
+
           <div className="h-72 animate-pulse rounded-2xl border border-stone-200 bg-white" />
         </div>
       )}
 
       {!loading && error && (
         <div className="rounded-2xl border border-rose-200 bg-white p-6 text-center">
-          <p className="text-sm font-semibold text-rose-700">{error}</p>
+          <p className="text-sm font-semibold text-rose-700">
+            {error}
+          </p>
         </div>
       )}
 
@@ -920,6 +1246,7 @@ export default function JobSeekerProfilePage({
           certifications={certifications}
           projects={projects}
           onOpenProof={handleOpenProof}
+          isReadOnly={isAdminView}
         />
       )}
     </div>

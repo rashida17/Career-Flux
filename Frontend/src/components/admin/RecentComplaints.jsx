@@ -7,9 +7,12 @@ import {
   MessageSquareWarning,
   X,
   FileText,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
+import LiveCount from "../LiveCount";
 
-export default function RecentComplaints() {
+export default function RecentComplaints({ showAll = false }) {
   const navigate = useNavigate();
 
   const [search, setSearch] = useState("");
@@ -21,14 +24,26 @@ export default function RecentComplaints() {
   const [selectedStatus, setSelectedStatus] = useState("");
   const [adminNote, setAdminNote] = useState("");
   const [saving, setSaving] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
-  const [modalError, setModalError] = useState("");
+
+  const [notice, setNotice] = useState("");
+  const [noticeType, setNoticeType] = useState("success");
 
   const getToken = () =>
     localStorage.getItem("careerFluxToken") ||
     sessionStorage.getItem("careerFluxToken");
 
-  // Fetch complaints
+  // Toast auto-dismiss
+  useEffect(() => {
+    if (!notice) return;
+
+    const timer = setTimeout(() => {
+      setNotice("");
+    }, 2800);
+
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // Fetch all complaints
   useEffect(() => {
     const fetchComplaints = async () => {
       try {
@@ -51,7 +66,9 @@ export default function RecentComplaints() {
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || "Failed to fetch complaints.");
+          throw new Error(
+            data.message || "Failed to fetch complaints."
+          );
         }
 
         setComplaintList(data.complaints || []);
@@ -65,28 +82,205 @@ export default function RecentComplaints() {
     fetchComplaints();
   }, []);
 
+  // Dashboard: only last 24 hours.
+  // All Reports page: show every complaint.
+  const complaintsToDisplay = showAll
+    ? complaintList
+    : complaintList.filter((complaint) => {
+        if (!complaint.createdAt) return false;
+
+        const createdAt = new Date(complaint.createdAt).getTime();
+        const now = Date.now();
+        const last24Hours = now - 24 * 60 * 60 * 1000;
+
+        return (
+          !Number.isNaN(createdAt) &&
+          createdAt >= last24Hours &&
+          createdAt <= now
+        );
+      });
+
   // Search complaints
-  const filteredComplaints = complaintList.filter((complaint) =>
-    `${complaint._id} ${complaint.jobSeekerName} ${complaint.category} ${complaint.status}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+  const filteredComplaints = complaintsToDisplay.filter((complaint) => {
+    const submitterName =
+      complaint.submitter?.name ||
+      complaint.submittedBy?.name ||
+      complaint.jobSeekerName ||
+      complaint.companyName ||
+      "";
+
+    const submitterEmail =
+      complaint.submitter?.email ||
+      complaint.submittedBy?.email ||
+      "";
+
+    const searchContent = [
+      complaint._id,
+      submitterName,
+      submitterEmail,
+      complaint.category,
+      complaint.status,
+      complaint.jobTitle,
+      complaint.companyName,
+      complaint.jobSeekerName,
+      complaint.companyEmail,
+      complaint.jobSeekerEmail,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchContent.includes(search.toLowerCase().trim());
+  });
+
+  // Submitter details
+  const getSubmitterName = (complaint) =>
+    complaint.submitter?.name ||
+    complaint.submittedBy?.name ||
+    complaint.jobSeekerName ||
+    complaint.companyName ||
+    "Unknown User";
+
+  const getSubmitterPhoto = (complaint) =>
+    complaint.submitter?.photo || "";
+
+  const getSubmitterEmail = (complaint) =>
+    complaint.submitter?.email ||
+    complaint.submittedBy?.email ||
+    "";
+
+  // Get submitter profile URL
+  const getSubmitterProfilePath = (complaint) => {
+    const role =
+      complaint.submitter?.role ||
+      complaint.submittedBy?.role ||
+      complaint.submittedByRole;
+
+    if (role === "jobseeker") {
+      const userId = complaint.submittedBy?._id;
+
+      return userId
+        ? `/jobseeker/public-profile?seekerId=${encodeURIComponent(
+            userId
+          )}&from=admin`
+        : null;
+    }
+
+    if (
+      role === "employer" &&
+      complaint.submitter?.isCompanyProfile &&
+      complaint.submitter?.companyId
+    ) {
+      return `/company/${complaint.submitter.companyId}`;
+    }
+
+    return null;
+  };
+
+  const getInitials = (name) => {
+    if (!name || name === "Unknown User") return "U";
+
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase();
+  };
+
+  // Render submitter name and photo
+  const renderSubmitterIdentity = (complaint, size = "h-9 w-9") => {
+    const name = getSubmitterName(complaint);
+    const photo = getSubmitterPhoto(complaint);
+    const profilePath = getSubmitterProfilePath(complaint);
+
+    const photoContent = photo ? (
+      <img
+        src={photo}
+        alt={name}
+        onError={(event) => {
+          event.currentTarget.style.display = "none";
+
+          const fallback =
+            event.currentTarget.nextElementSibling;
+
+          if (fallback) {
+            fallback.style.display = "flex";
+          }
+        }}
+        className={`${size} shrink-0 rounded-full border border-stone-200 object-cover`}
+      />
+    ) : null;
+
+    const fallbackContent = (
+      <div
+        className={`${
+          photo ? "hidden" : "flex"
+        } ${size} shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-600`}
+      >
+        {getInitials(name)}
+      </div>
+    );
+
+    const nameContent = (
+      <span className="block max-w-full truncate text-left text-sm font-semibold text-slate-500 transition hover:text-brand-600 hover:underline">
+        {name}
+      </span>
+    );
+
+    if (profilePath) {
+      return (
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(profilePath)}
+            title="View public profile"
+            aria-label={`View ${name} public profile`}
+            className="shrink-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          >
+            {photoContent}
+            {fallbackContent}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate(profilePath)}
+            title="View public profile"
+            className="block min-w-0 max-w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          >
+            {nameContent}
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex min-w-0 items-center gap-3">
+        {photoContent}
+        {fallbackContent}
+
+        <span className="text-sm font-semibold text-slate-800">
+          {name}
+        </span>
+      </div>
+    );
+  };
 
   // Open complaint details
   const openDetails = (complaint) => {
     setSelectedComplaint(complaint);
     setSelectedStatus(complaint.status);
     setAdminNote(complaint.adminNote || "");
-    setModalError("");
-    setSuccessMessage("");
   };
 
   // Update complaint status
   const handleStatusUpdate = async () => {
+    if (!selectedComplaint || saving) return;
+
     try {
       setSaving(true);
-      setModalError("");
-      setSuccessMessage("");
+      setNotice("");
 
       const token = getToken();
 
@@ -112,39 +306,45 @@ export default function RecentComplaints() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Failed to update complaint.");
+        throw new Error(
+          data.message || "Failed to update complaint."
+        );
       }
 
+      // Preserve submitter details returned by the GET API
       setComplaintList((current) =>
         current.map((complaint) =>
           complaint._id === selectedComplaint._id
-            ? data.complaint
+            ? {
+                ...complaint,
+                ...data.complaint,
+                submitter:
+                  data.complaint?.submitter ||
+                  complaint.submitter,
+              }
             : complaint
         )
       );
 
-      setSelectedComplaint(data.complaint);
-      setSelectedStatus(data.complaint.status);
-      setAdminNote(data.complaint.adminNote || "");
+      setSelectedComplaint(null);
 
-      // Show success message
-      setSuccessMessage(
+      setNotice(
         data.message || "Complaint status updated successfully!"
       );
+      setNoticeType("success");
 
-      // Redirect after 1.5 seconds
+      // Redirect to Admin Dashboard
       setTimeout(() => {
         navigate("/admin");
-      }, 1500);
-
+      }, 1200);
     } catch (err) {
-      setModalError(err.message || "Something went wrong.");
+      setNotice(err.message || "Something went wrong.");
+      setNoticeType("error");
     } finally {
       setSaving(false);
     }
   };
 
-  // Complaint status styling
   const statusStyles = {
     Pending: "bg-brand-50 text-brand-600",
     "Under Review": "bg-amber-50 text-amber-600",
@@ -152,9 +352,7 @@ export default function RecentComplaints() {
     Rejected: "bg-red-50 text-red-600",
   };
 
-  // Evidence file URL
-  // Cloudinary URL is used directly.
-  // Old local file paths are also supported.
+  // Evidence URL
   const evidencePath = selectedComplaint?.evidence?.filePath;
 
   const evidenceUrl = evidencePath
@@ -165,27 +363,29 @@ export default function RecentComplaints() {
         )}`
     : null;
 
-  // Same field styling as Candidate Invitation Modal
   const fieldClass =
     "w-full rounded-xl border border-stone-200 bg-cream px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
   return (
     <>
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-soft sm:p-6">
-
         {/* Heading */}
-        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="mb-2 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h3 className="text-lg font-semibold text-slate-900">
-              Recent Reports & Complaints
+              {showAll
+                ? "All Reports & Complaints"
+                : "Recent Reports & Complaints"}
             </h3>
 
             <p className="mt-1 text-sm text-slate-500">
-              Latest issues reported by platform users
+              {showAll
+                ? "All issues reported by platform users"
+                : "Latest issues reported by platform users in the last 24 hours"}
             </p>
           </div>
 
-          {/* Search and View All */}
+          {/* Search and Navigation */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label className="relative block w-full sm:max-w-xs">
               <Search
@@ -202,15 +402,29 @@ export default function RecentComplaints() {
               />
             </label>
 
-            <button
-              type="button"
-              onClick={() => navigate("/admin/reports-complaints")}
-              className="whitespace-nowrap rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600"
-            >
-              View All
-            </button>
+            {!showAll && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate("/admin/reports-complaints")
+                }
+                className="whitespace-nowrap rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600"
+              >
+                View All
+              </button>
+            )}
           </div>
         </div>
+
+        {/* LiveCount only on Reports & Complaints page */}
+        {showAll && !loading && !error && (
+          <div className="mb-2">
+            <LiveCount>
+              Showing {filteredComplaints.length} of{" "}
+              {complaintsToDisplay.length} complaints
+            </LiveCount>
+          </div>
+        )}
 
         {/* Complaints Table */}
         <div className="overflow-x-auto rounded-xl border border-stone-200">
@@ -264,30 +478,18 @@ export default function RecentComplaints() {
                     key={complaint._id}
                     className="transition hover:bg-brand-50/30"
                   >
-                    {/* Complaint ID */}
                     <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-500">
                       #{complaint._id.slice(-6).toUpperCase()}
                     </td>
 
-                    {/* Name */}
                     <td className="whitespace-nowrap px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-600">
-                          <MessageSquareWarning size={17} />
-                        </div>
-
-                        <span className="text-sm font-semibold text-slate-800">
-                          {complaint.jobSeekerName}
-                        </span>
-                      </div>
+                      {renderSubmitterIdentity(complaint)}
                     </td>
 
-                    {/* Issue */}
                     <td className="px-4 py-3 text-sm text-slate-600">
                       {complaint.category}
                     </td>
 
-                    {/* Status */}
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${
@@ -299,7 +501,6 @@ export default function RecentComplaints() {
                       </span>
                     </td>
 
-                    {/* Action */}
                     <td className="px-4 py-3 text-center">
                       <button
                         type="button"
@@ -317,17 +518,16 @@ export default function RecentComplaints() {
                     colSpan="5"
                     className="px-4 py-10 text-center text-sm text-slate-500"
                   >
-                    No complaints found.
+                    {search.trim()
+                      ? "No matching complaints found."
+                      : showAll
+                      ? "No complaints found."
+                      : "No complaints found in the last 24 hours."}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
-
-        {/* Footer */}
-        <div className="mt-4 text-xs text-slate-500">
-          Showing {filteredComplaints.length} of {complaintList.length} complaints
         </div>
       </section>
 
@@ -342,8 +542,8 @@ export default function RecentComplaints() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="complaint-title"
-              onClick={(e) => e.stopPropagation()}
-              className="custom-popup-scrollbar w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain space-y-4 rounded-2xl border border-stone-200 bg-white p-6 opacity-100 shadow-floating"
+              onClick={(event) => event.stopPropagation()}
+              className="custom-popup-scrollbar max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto overscroll-contain rounded-2xl border border-stone-200 bg-white p-6 opacity-100 shadow-floating"
             >
               {/* Popup Header */}
               <div className="flex items-start justify-between border-b border-stone-100 pb-3">
@@ -378,7 +578,6 @@ export default function RecentComplaints() {
               </div>
 
               <div className="space-y-3 text-xs">
-
                 {/* Complaint ID */}
                 <div className="flex justify-between gap-3">
                   <span className="font-bold text-slate-400">
@@ -390,27 +589,79 @@ export default function RecentComplaints() {
                   </span>
                 </div>
 
-                {/* Job Seeker Information */}
-                <div className="space-y-1 rounded-xl border border-stone-200 bg-cream p-3">
-                  <div className="flex justify-between gap-3">
-                    <span className="font-bold text-slate-400">
-                      Job Seeker:
-                    </span>
+                {/* Complaint Submitter */}
+                <div className="space-y-2 rounded-xl border border-stone-200 bg-cream p-3">
+                  <p className="font-bold text-brand-600">
+                    Submitted By
+                  </p>
 
-                    <span className="text-right font-bold text-slate-900">
-                      {selectedComplaint.jobSeekerName}
-                    </span>
+                  {renderSubmitterIdentity(selectedComplaint, "h-10 w-10")}
+
+                  <div className="pl-[52px]">
+                    <p className="truncate text-[11px] text-slate-500">
+                      {getSubmitterEmail(selectedComplaint) ||
+                        "No email available"}
+                    </p>
+
+                    <p className="capitalize text-[11px] text-slate-400">
+                      {selectedComplaint.submitter?.role ||
+                        selectedComplaint.submittedBy?.role ||
+                        ""}
+                    </p>
                   </div>
+                </div>
 
-                  <div className="flex justify-between gap-3">
-                    <span className="shrink-0 font-bold text-slate-400">
-                      Email:
-                    </span>
+                {/* Reported Person / Company */}
+                <div className="space-y-2 rounded-xl border border-stone-200 bg-cream p-3">
+                  <p className="font-bold text-brand-600">
+                    Complaint Information
+                  </p>
 
-                    <span className="truncate text-right font-bold text-brand-500">
-                      {selectedComplaint.jobSeekerEmail}
-                    </span>
-                  </div>
+                  {selectedComplaint.submitter?.role === "jobseeker" ? (
+                    <>
+                      <div className="flex justify-between gap-3">
+                        <span className="font-bold text-slate-400">
+                          Reported Company:
+                        </span>
+
+                        <span className="text-right font-bold text-slate-900">
+                          {selectedComplaint.companyName || "Not available"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between gap-3">
+                        <span className="font-bold text-slate-400">
+                          Company Email:
+                        </span>
+
+                        <span className="break-all text-right font-bold text-slate-900">
+                          {selectedComplaint.companyEmail || "Not available"}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between gap-3">
+                        <span className="font-bold text-slate-400">
+                          Reported Job Seeker:
+                        </span>
+
+                        <span className="text-right font-bold text-slate-900">
+                          {selectedComplaint.jobSeekerName || "Not available"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between gap-3">
+                        <span className="font-bold text-slate-400">
+                          Job Seeker Email:
+                        </span>
+
+                        <span className="break-all text-right font-bold text-slate-900">
+                          {selectedComplaint.jobSeekerEmail || "Not available"}
+                        </span>
+                      </div>
+                    </>
+                  )}
 
                   <div className="flex justify-between gap-3">
                     <span className="font-bold text-slate-400">
@@ -418,7 +669,7 @@ export default function RecentComplaints() {
                     </span>
 
                     <span className="text-right font-bold text-slate-900">
-                      {selectedComplaint.jobTitle}
+                      {selectedComplaint.jobTitle || "Not available"}
                     </span>
                   </div>
 
@@ -446,7 +697,7 @@ export default function RecentComplaints() {
                   </div>
                 </div>
 
-                {/* Supporting Evidence */}
+                {/* Evidence */}
                 <div>
                   <label className="mb-1 block font-bold text-slate-700">
                     Supporting Evidence
@@ -502,17 +753,37 @@ export default function RecentComplaints() {
                     Complaint Status
                   </label>
 
-                  <select
-                    value={selectedStatus}
-                    onChange={(e) => setSelectedStatus(e.target.value)}
-                    disabled={saving}
-                    className={fieldClass}
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="Under Review">Under Review</option>
-                    <option value="Resolved">Resolved</option>
-                    <option value="Rejected">Rejected</option>
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={selectedStatus}
+                      onChange={(event) =>
+                        setSelectedStatus(event.target.value)
+                      }
+                      disabled={saving}
+                      className={`${fieldClass} appearance-none cursor-pointer pr-10`}
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Under Review">Under Review</option>
+                      <option value="Resolved">Resolved</option>
+                      <option value="Rejected">Rejected</option>
+                    </select>
+
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </span>
+                  </div>
                 </div>
 
                 {/* Admin Note */}
@@ -524,38 +795,12 @@ export default function RecentComplaints() {
                   <textarea
                     rows={3}
                     value={adminNote}
-                    onChange={(e) => setAdminNote(e.target.value)}
+                    onChange={(event) => setAdminNote(event.target.value)}
                     disabled={saving}
                     placeholder="Write an internal note about this complaint..."
                     className={`${fieldClass} font-medium`}
                   />
                 </div>
-
-                {/* Error Message */}
-                {modalError && (
-                  <p className="rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-600">
-                    {modalError}
-                  </p>
-                )}
-
-                {/* Success Message */}
-                {successMessage && (
-                  <div
-                    role="status"
-                    className="flex items-start justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800"
-                  >
-                    <p>{successMessage}</p>
-
-                    <button
-                      type="button"
-                      onClick={() => setSuccessMessage("")}
-                      className="shrink-0 text-brand-600 transition hover:text-brand-800"
-                      aria-label="Dismiss success message"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                )}
               </div>
 
               {/* Popup Footer */}
@@ -579,6 +824,24 @@ export default function RecentComplaints() {
                 </button>
               </div>
             </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Employer Dashboard Style Toast */}
+      {notice &&
+        createPortal(
+          <div
+            role={noticeType === "success" ? "status" : "alert"}
+            className="fixed bottom-5 right-5 z-[999999] flex items-center gap-2 rounded-xl bg-brand-800 px-4 py-3 text-xs text-white shadow-floating"
+          >
+            {noticeType === "success" ? (
+              <CheckCircle2 size={15} className="shrink-0 text-brand-200" />
+            ) : (
+              <AlertCircle size={15} className="shrink-0 text-white" />
+            )}
+
+            <span>{notice}</span>
           </div>,
           document.body
         )}

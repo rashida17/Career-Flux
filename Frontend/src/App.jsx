@@ -14,6 +14,7 @@ import Footer from "./components/Footer";
 
 import ManageAccountsPage from "./pages/ManageAccountsPage";
 import AdminCompanyVerification from "./pages/AdminCompanyVerification";
+import AllReportsPage from "./pages/AllReportsPage";
 import CompanyProfile from "./pages/CompanyProfile";
 
 import {
@@ -69,6 +70,12 @@ export default function App() {
               <Route
                 path="/admin/company-verification"
                 element={protect("admin", <AdminCompanyVerification />)}
+              />
+
+              {/* All Reports & Complaints */}
+              <Route
+                path="/admin/reports-complaints"
+                element={protect("admin", <AllReportsPage />)}
               />
 
               {/* Employer Routes */}

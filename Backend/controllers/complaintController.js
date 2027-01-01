@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import Complaint from "../models/Complaint.js";
 import Job from "../models/Job.js";
 import CompanyProfile from "../models/CompanyProfile.js";
+import JobSeekerProfile from "../models/JobSeekerProfile.js";
+import EmployerProfile from "../models/EmployerProfile.js";
 
 const EMPLOYER_CATEGORIES = [
   "Fake or Misleading Information",
@@ -25,6 +27,97 @@ const JOBSEEKER_CATEGORIES = [
   "No Response After Interview",
   "Other",
 ];
+
+// Add submitter profile information to a complaint
+const addSubmitterDetails = async (complaint) => {
+  const complaintData = complaint.toObject
+    ? complaint.toObject()
+    : complaint;
+
+  const user = complaintData.submittedBy;
+
+  if (!user) {
+    complaintData.submitter = {
+      name: "Unknown User",
+      email: "",
+      role: complaintData.submittedByRole || "",
+      photo: "",
+      companyId: null,
+      isCompanyProfile: false,
+    };
+
+    return complaintData;
+  }
+
+  let submitter = {
+    name: user.name || "Unknown User",
+    email: user.email || "",
+    role: user.role || complaintData.submittedByRole || "",
+    photo: "",
+    companyId: null,
+    isCompanyProfile: false,
+  };
+
+  if (user.role === "jobseeker") {
+    const profile = await JobSeekerProfile.findOne({
+      userId: user._id,
+    }).select("photo full_name");
+
+    submitter = {
+      ...submitter,
+      name:
+        profile?.full_name ||
+        user.name ||
+        "Unknown User",
+      photo: profile?.photo || "",
+    };
+  } else if (user.role === "employer") {
+    const [employerProfile, companyProfile] =
+      await Promise.all([
+        EmployerProfile.findOne({
+          user: user._id,
+        }).select("photo fullName"),
+
+        CompanyProfile.findOne({
+          user: user._id,
+        }).select("_id companyName logo"),
+      ]);
+
+    if (companyProfile) {
+      // Employer has a Company Profile
+      submitter = {
+        ...submitter,
+        name:
+          companyProfile.companyName ||
+          employerProfile?.fullName ||
+          user.name ||
+          "Unknown User",
+        photo:
+          companyProfile.logo ||
+          employerProfile?.photo ||
+          "",
+        companyId: companyProfile._id,
+        isCompanyProfile: true,
+      };
+    } else {
+      // Employer does not have a Company Profile
+      submitter = {
+        ...submitter,
+        name:
+          employerProfile?.fullName ||
+          user.name ||
+          "Unknown User",
+        photo: employerProfile?.photo || "",
+        companyId: null,
+        isCompanyProfile: false,
+      };
+    }
+  }
+
+  complaintData.submitter = submitter;
+
+  return complaintData;
+};
 
 // 1. Submit complaint (Employer or Job Seeker)
 export const submitComplaint = async (req, res, next) => {
@@ -186,7 +279,6 @@ export const submitComplaint = async (req, res, next) => {
 
     if (userRole === "jobseeker") {
       // Job Seeker reports an employer/company
-      // Identity comes from the authenticated account, not the form.
       complaintData.companyName = actualCompanyName;
       complaintData.companyEmail = actualCompanyEmail;
     }
@@ -229,9 +321,15 @@ export const getAllComplaints = async (req, res, next) => {
       .populate("job", "jobId title employer")
       .sort({ createdAt: -1 });
 
+    const updatedComplaints = await Promise.all(
+      complaints.map((complaint) =>
+        addSubmitterDetails(complaint)
+      )
+    );
+
     return res.status(200).json({
-      count: complaints.length,
-      complaints,
+      count: updatedComplaints.length,
+      complaints: updatedComplaints,
     });
   } catch (error) {
     next(error);
@@ -276,9 +374,12 @@ export const updateComplaintStatus = async (req, res, next) => {
       });
     }
 
+    const updatedComplaint =
+      await addSubmitterDetails(complaint);
+
     return res.status(200).json({
       message: "Complaint status updated successfully.",
-      complaint,
+      complaint: updatedComplaint,
     });
   } catch (error) {
     next(error);
